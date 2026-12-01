@@ -4061,3 +4061,16 @@ anything ever live cannot be deleted here. The delete re-reads the slide and
 checks all of this, plus its version, before sending one item `DELETE`; the
 allowlist permits `DELETE` on single Hero Sliders items only. Uploaded images
 stay in Zesty Media. Deletes are logged with the user. No schema change.
+
+### 2026-12-01 — Replacing a slide image overwrites the CMS's own upload
+
+At Jon's request, uploading a new image for a slide overwrites the current file
+in Zesty Media (`PUT media-storage …/replace/gcp/<bucket>`, same file ZUID and
+address) instead of adding another file, but only when that is safe: this CMS's
+token uploaded the file, it is in the national bin, and no Hero Slide other than
+the one being edited uses it (image or meta image). A saved slide must also be
+national, created here and never published. Otherwise, for example for a shared
+image or one on a live slide, a new file is uploaded as before, so overwriting
+can never change another slide or the live site. Files referenced outside Hero
+Sliders are not scanned; the CMS's uploads are only placed on its own slides.
+The editor's preview adds a cache-busting query because the address is unchanged.

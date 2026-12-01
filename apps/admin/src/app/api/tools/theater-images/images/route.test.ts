@@ -1,13 +1,21 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
-const stubs = vi.hoisted(() => ({ user: vi.fn(), upload: vi.fn() }))
+const stubs = vi.hoisted(() => ({ user: vi.fn(), upload: vi.fn(), replace: vi.fn() }))
 vi.mock('server-only', () => ({}))
 vi.mock('../../../../../lib/theater-images-access.ts', () => ({ theaterImagesUser: stubs.user }))
-vi.mock('../../../../../lib/zesty-hero-slides.ts', () => ({ uploadSlideImage: stubs.upload }))
+vi.mock('../../../../../lib/zesty-hero-slides.ts', () => ({
+  uploadSlideImage: stubs.upload,
+  replaceSlideImage: stubs.replace,
+}))
 const { POST } = await import('./route.ts')
 
 const JPEG = [0xff, 0xd8, 0xff, 0xe0]
-function upload(bytes: Uint8Array, type = 'image/jpeg', origin = 'https://cms.example.test') {
+function upload(
+  bytes: Uint8Array,
+  type = 'image/jpeg',
+  origin = 'https://cms.example.test',
+  extra: Record<string, string> = {},
+) {
   return new Request('https://cms.example.test/api/tools/theater-images/images', {
     method: 'POST',
     body: bytes as BodyInit,
@@ -18,6 +26,7 @@ function upload(bytes: Uint8Array, type = 'image/jpeg', origin = 'https://cms.ex
       'content-type': type,
       'content-length': String(bytes.length),
       'x-image-name': encodeURIComponent('Sample hero.jpg'),
+      ...extra,
     },
   })
 }
@@ -54,4 +63,25 @@ it('refuses files that are not the image type they claim, and other people', asy
   stubs.user.mockResolvedValue(null)
   expect((await POST(upload(new Uint8Array(JPEG)))).status).toBe(404)
   expect(stubs.upload).not.toHaveBeenCalled()
+})
+
+it('overwrites the slide’s current image when the server allows it, and uploads a new file otherwise', async () => {
+  const bytes = new Uint8Array(JPEG)
+  const replaceHeaders = { 'x-replace-image': '3-1664456d-rssqmd', 'x-slide': '7-aaaaaaaaaa-bbbbbb' }
+  stubs.replace.mockResolvedValueOnce({ zuid: '3-1664456d-rssqmd', url: 'https://8hxvw8tw.media.zestyio.com/a.jpg' })
+  const first = await POST(upload(bytes, 'image/jpeg', 'https://cms.example.test', replaceHeaders))
+  expect(first.status).toBe(200)
+  expect(await first.json()).toMatchObject({ replaced: true, image: { zuid: '3-1664456d-rssqmd' } })
+  expect(stubs.replace).toHaveBeenCalledWith(
+    expect.anything(),
+    '3-1664456d-rssqmd',
+    '7-aaaaaaaaaa-bbbbbb',
+    bytes,
+    'image/jpeg',
+  )
+  expect(stubs.upload).not.toHaveBeenCalled()
+  stubs.replace.mockResolvedValueOnce(null)
+  const second = await POST(upload(bytes, 'image/jpeg', 'https://cms.example.test', replaceHeaders))
+  expect(second.status).toBe(201)
+  expect(stubs.upload).toHaveBeenCalledOnce()
 })

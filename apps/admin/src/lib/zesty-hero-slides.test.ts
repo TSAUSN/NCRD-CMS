@@ -8,6 +8,7 @@ const {
   deleteSlide,
   listNationalSlides,
   preprodUrl,
+  replaceSlideImage,
   saveSlide,
   uploadSlideImage,
   zestyRequest,
@@ -240,5 +241,78 @@ describe('deleting', () => {
       [SLIDE, true],
       ['7-cccccccccc-dddddd', false],
     ])
+  })
+})
+
+describe('replacing an image in place', () => {
+  const TOKEN_USER = '55-d0e7bdfcf9-c4h4sx'
+  const REPLACE = 'https://media-storage.api.zesty.io/replace/gcp/zesty-f3f36b4fc9912258178f7cdfa32990b4e98c9708'
+  const JPEG = new Uint8Array([0xff, 0xd8, 0xff])
+  function zesty({
+    createdBy = TOKEN_USER,
+    bin = '1-122953a7-6ldqm4',
+    usedBy = [] as string[],
+    slideCreator = TOKEN_USER,
+    published = [] as unknown[],
+  } = {}) {
+    return vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === 'https://auth.api.zesty.io/verify') return reply(200, { meta: { userZuid: TOKEN_USER } })
+      if (url.endsWith(IMAGE))
+        return reply(200, {
+          data: [{ id: IMAGE, url: CDN, filename: 'sample.jpg', bin_id: bin, created_by: createdBy }],
+        })
+      if (url === `${ITEMS}?limit=100&page=1`)
+        return reply(200, {
+          data: usedBy.map(zuid => ({ meta: { ZUID: zuid, version: 1 }, data: { image: IMAGE } })),
+        })
+      if (url.endsWith('/publishings')) return reply(200, { data: published })
+      if (url === REPLACE && init?.method === 'PUT') return reply(200, { status: 'OK' })
+      if (url === `${ITEMS}/${SLIDE}`)
+        return reply(200, {
+          data: {
+            meta: { ZUID: SLIDE, version: 2, createdByUserZUID: slideCreator },
+            data: { display_on_national: 1 },
+          },
+        })
+      return reply(200, { data: [] })
+    })
+  }
+  const replaced = (fetcher: ReturnType<typeof zesty>) =>
+    fetcher.mock.calls.some(([url, init]) => url === REPLACE && init?.method === 'PUT')
+
+  it('overwrites a CMS-uploaded image used only by this unpublished CMS slide, keeping its reference', async () => {
+    const fetcher = zesty({ usedBy: [SLIDE] })
+    const result = await replaceSlideImage(config, IMAGE, SLIDE, JPEG, 'image/jpeg', fetcher as unknown as typeof fetch)
+    expect(result).toEqual({ zuid: IMAGE, url: CDN })
+    const put = fetcher.mock.calls.find(([url]) => url === REPLACE)!
+    const form = put[1]!.body as FormData
+    expect(form.get('file_id')).toBe(IMAGE)
+    expect((form.get('file') as File).name).toBe('sample.jpg')
+  })
+
+  it('overwrites an image uploaded for a new slide that is not saved yet', async () => {
+    const fetcher = zesty()
+    expect(
+      await replaceSlideImage(config, IMAGE, null, JPEG, 'image/jpeg', fetcher as unknown as typeof fetch),
+    ).toEqual({
+      zuid: IMAGE,
+      url: CDN,
+    })
+  })
+
+  it('leaves shared, someone else’s, other-bin or live images alone so a new file is uploaded instead', async () => {
+    for (const [fetcher, slide] of [
+      [zesty({ createdBy: '5-a4f08beaa1-hdldn0' }), SLIDE],
+      [zesty({ bin: '1-other-bin' }), SLIDE],
+      [zesty({ usedBy: [SLIDE, '7-cccccccccc-dddddd'] }), SLIDE],
+      [zesty({ usedBy: ['7-cccccccccc-dddddd'] }), null],
+      [zesty({ published: [{ version: 1 }] }), SLIDE],
+      [zesty({ slideCreator: '5-a4f08beaa1-hdldn0' }), SLIDE],
+    ] as const) {
+      expect(
+        await replaceSlideImage(config, IMAGE, slide, JPEG, 'image/jpeg', fetcher as unknown as typeof fetch),
+      ).toBeNull()
+      expect(replaced(fetcher)).toBe(false)
+    }
   })
 })

@@ -2,14 +2,16 @@ import { theaterImagesUser } from '../../../../../lib/theater-images-access.ts'
 import { isStrictSameOriginRequest } from '../../../../../lib/request-origin.ts'
 import { readBoundedRequestBody } from '../../../../../lib/request-body.ts'
 import {
+  FILE_ZUID,
   formatBytes,
+  ITEM_ZUID,
   MAX_SLIDE_IMAGE_BYTES,
   SLIDE_IMAGE_TYPES,
   slideImageName,
   sniffSlideImage,
   type SlideImageType,
 } from '../../../../../lib/hero-slides.ts'
-import { uploadSlideImage } from '../../../../../lib/zesty-hero-slides.ts'
+import { replaceSlideImage, uploadSlideImage } from '../../../../../lib/zesty-hero-slides.ts'
 import { zestyConfig, ZestyError } from '../../../../../lib/zesty-disasters.ts'
 
 export const dynamic = 'force-dynamic'
@@ -22,7 +24,9 @@ const TOO_LARGE = `Images must be ${formatBytes(MAX_SLIDE_IMAGE_BYTES)} or small
 /**
  * Uploads one hero slide image to the national Zesty media bin. The body is the
  * raw image; the browser checks the size first, and this route enforces it again
- * so an unoptimized file never reaches Zesty.
+ * so an unoptimized file never reaches Zesty. When the slide's current image
+ * (x-replace-image, with x-slide for a saved slide) is one this CMS uploaded and
+ * no other slide uses, the file is overwritten in place instead of adding another.
  */
 export async function POST(request: Request): Promise<Response> {
   if (!isStrictSameOriginRequest(request, process.env['TRUST_PROXY_HEADERS'] === 'true'))
@@ -52,17 +56,30 @@ export async function POST(request: Request): Promise<Response> {
   }
   const settings = zestyConfig()
   if (!settings.ok) return failure(503, 'The Zesty connection is not set up on this server.')
+  const current = request.headers.get('x-replace-image') ?? ''
+  const slide = request.headers.get('x-slide') ?? ''
   try {
-    const image = await uploadSlideImage(
-      settings.config,
-      bytes,
-      type as SlideImageType,
-      slideImageName(original, type as SlideImageType),
-    )
+    const replaced =
+      FILE_ZUID.test(current) && (slide === '' || ITEM_ZUID.test(slide))
+        ? await replaceSlideImage(settings.config, current, slide || null, bytes, type as SlideImageType)
+        : null
+    const image =
+      replaced ??
+      (await uploadSlideImage(
+        settings.config,
+        bytes,
+        type as SlideImageType,
+        slideImageName(original, type as SlideImageType),
+      ))
     console.info(
-      JSON.stringify({ event: 'zesty_hero_image_uploaded', user: person.email, file: image.zuid, bytes: bytes.length }),
+      JSON.stringify({
+        event: replaced ? 'zesty_hero_image_replaced' : 'zesty_hero_image_uploaded',
+        user: person.email,
+        file: image.zuid,
+        bytes: bytes.length,
+      }),
     )
-    return Response.json({ image }, { status: 201, headers })
+    return Response.json({ image, replaced: Boolean(replaced) }, { status: replaced ? 200 : 201, headers })
   } catch (error) {
     if (error instanceof ZestyError) return failure(502, error.message)
     console.error(JSON.stringify({ event: 'zesty_hero_image_failed', message: (error as Error).message }))

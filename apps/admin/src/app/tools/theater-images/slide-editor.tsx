@@ -302,6 +302,8 @@ function SlideForm({
       )}
       <ImageField
         imageUrl={draft.imageUrl}
+        currentImage={draft.fields.image}
+        slideZuid={draft.zuid}
         error={error('image')}
         onUploaded={image => onChange({ fields: { ...draft.fields, image: image.zuid }, imageUrl: image.url })}
       />
@@ -335,19 +337,26 @@ function SlideForm({
 
 function ImageField({
   imageUrl,
+  currentImage,
+  slideZuid,
   error,
   onUploaded,
 }: {
   imageUrl: string | null
+  /** The slide's current image. The server overwrites it in place when that is safe. */
+  currentImage: string | null
+  slideZuid: string | null
   error: string | undefined
   onUploaded: (image: { zuid: string; url: string }) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const [replacedNote, setReplacedNote] = useState(false)
 
   async function upload(file: File) {
     setProblem(null)
+    setReplacedNote(false)
     if (!(file.type in SLIDE_IMAGE_TYPES)) {
       setProblem('Choose a JPEG, PNG or WebP image.')
       return
@@ -364,14 +373,24 @@ function ImageField({
       const response = await fetch('/api/tools/theater-images/images', {
         method: 'POST',
         body: file,
-        headers: { 'content-type': file.type, 'x-image-name': encodeURIComponent(file.name) },
+        headers: {
+          'content-type': file.type,
+          'x-image-name': encodeURIComponent(file.name),
+          ...(currentImage ? { 'x-replace-image': currentImage } : {}),
+          ...(slideZuid ? { 'x-slide': slideZuid } : {}),
+        },
       })
       const body = (await response.json().catch(() => null)) as {
         image?: { zuid: string; url: string }
+        replaced?: boolean
         error?: { message?: string }
       } | null
       if (!response.ok || !body?.image) setProblem(body?.error?.message ?? 'The image could not be uploaded.')
-      else onUploaded(body.image)
+      else {
+        // A replaced file keeps its address, so the preview asks for the new bytes.
+        onUploaded(body.replaced ? { ...body.image, url: `${body.image.url}?v=${Date.now()}` } : body.image)
+        setReplacedNote(Boolean(body.replaced))
+      }
     } catch {
       setProblem('The image could not be uploaded. Check the connection and try again.')
     } finally {
@@ -405,6 +424,11 @@ function ImageField({
                 if (file) void upload(file)
               }}
             />
+            {replacedNote && (
+              <p className={styles.meta} role="status">
+                Replaced the existing image in Zesty Media; no extra file was added.
+              </p>
+            )}
             <Button variant="secondary" size="s" loading={uploading} onClick={() => input.current?.click()}>
               {uploading ? 'Uploading…' : imageUrl ? 'Replace image' : 'Upload image'}
             </Button>

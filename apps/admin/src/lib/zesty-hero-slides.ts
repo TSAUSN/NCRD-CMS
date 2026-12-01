@@ -77,6 +77,7 @@ function itemsUrl(config: ZestyConfig) {
 const MEDIA_FILE = 'https://media-manager.api.zesty.io/file/'
 const UPLOAD_URL = `https://media-storage.api.zesty.io/upload/gcp/${HERO_MEDIA_STORAGE}`
 const VERIFY_URL = 'https://auth.api.zesty.io/verify'
+const REPLACE_URL = `https://media-storage.api.zesty.io/replace/gcp/${HERO_MEDIA_STORAGE}`
 
 /** Builds a request from the pinned dataset. A caller's ZUIDs are checked against their exact shape first. */
 export function zestyRequest(
@@ -137,6 +138,8 @@ export function allowedRequest(config: ZestyConfig, request: { url: string; meth
       return item.test(request.url)
     case 'POST':
       return request.url === items || request.url === UPLOAD_URL
+    case 'PUT':
+      return request.url === REPLACE_URL
     default:
       return false
   }
@@ -286,12 +289,9 @@ async function inBatches<T, R>(items: T[], width: number, work: (item: T) => Pro
   return results
 }
 
-/**
- * Every Hero Slide marked Display on National, newest sort first. The dataset
- * also holds territory, division and location slides; those are never returned.
- */
-export async function listNationalSlides(config: ZestyConfig, fetcher: Fetch = fetch): Promise<HeroSlide[]> {
-  const national: RawItem[] = []
+/** Every Hero Slide in the dataset, national or not, read page by page. */
+async function allItems(config: ZestyConfig, fetcher: Fetch): Promise<RawItem[]> {
+  const items: RawItem[] = []
   let page = 1
   let done = false
   while (!done && page <= MAX_PAGES) {
@@ -302,12 +302,21 @@ export async function listNationalSlides(config: ZestyConfig, fetcher: Fetch = f
       if (!Array.isArray(list)) throw new ZestyError('Zesty’s reply did not include the list of slides.')
       for (const entry of list) {
         const raw = rawItem(entry)
-        if (raw && isNational(raw.data)) national.push(raw)
+        if (raw) items.push(raw)
       }
       if (list.length < PAGE_SIZE) done = true
     }
     page += pages.length
   }
+  return items
+}
+
+/**
+ * Every Hero Slide marked Display on National, newest sort first. The dataset
+ * also holds territory, division and location slides; those are never returned.
+ */
+export async function listNationalSlides(config: ZestyConfig, fetcher: Fetch = fetch): Promise<HeroSlide[]> {
+  const national = (await allItems(config, fetcher)).filter(raw => isNational(raw.data))
   // Without the token's identity nothing is marked deletable; listing still works.
   const user = await tokenUser(config, fetcher).catch(() => null)
   const slides = await inBatches(national, 8, async raw => {
@@ -450,4 +459,64 @@ export async function deleteSlide(
       'conflict',
     )
   await call(config, fetcher, { kind: 'delete', zuid })
+}
+
+type MediaFile = { zuid: string; url: string; filename: string; binId: string; createdBy: string }
+
+async function mediaFile(config: ZestyConfig, zuid: string, fetcher: Fetch): Promise<MediaFile | null> {
+  const body = record(await call(config, fetcher, { kind: 'file', zuid }))
+  const data = Array.isArray(body['data']) ? record(body['data'][0]) : record(body['data'])
+  const url = str(data['url'])
+  if (str(data['id']) !== zuid || !url.startsWith(HERO_MEDIA_CDN)) return null
+  return {
+    zuid,
+    url,
+    filename: str(data['filename']) || url.slice(HERO_MEDIA_CDN.length),
+    binId: str(data['bin_id']),
+    createdBy: str(data['created_by']),
+  }
+}
+
+/** Slides anywhere in Hero Sliders whose image or meta image is this file. */
+async function slidesUsingImage(config: ZestyConfig, fileZuid: string, fetcher: Fetch): Promise<string[]> {
+  const uses = (value: unknown) =>
+    str(value)
+      .split(',')
+      .map(part => part.trim())
+      .includes(fileZuid)
+  return (await allItems(config, fetcher))
+    .filter(raw => uses(raw.data[FIELD.image]) || uses(raw.data['og_image']))
+    .map(raw => raw.zuid)
+}
+
+/**
+ * Overwrites an image in place instead of uploading another file, when that is
+ * safe: this CMS uploaded it to the national bin, and no slide other than
+ * `slideZuid` uses it. When `slideZuid` is given it must be a national slide
+ * this CMS created that has never been published. Returns null when any of this
+ * does not hold, so the caller uploads a new file instead.
+ */
+export async function replaceSlideImage(
+  config: ZestyConfig,
+  fileZuid: string,
+  slideZuid: string | null,
+  bytes: Uint8Array,
+  type: SlideImageType,
+  fetcher: Fetch = fetch,
+): Promise<{ zuid: string; url: string } | null> {
+  if (!FILE_ZUID.test(fileZuid) || (slideZuid !== null && !ITEM_ZUID.test(slideZuid))) return null
+  const [file, user] = await Promise.all([mediaFile(config, fileZuid, fetcher), tokenUser(config, fetcher)])
+  if (!file || file.binId !== HERO_MEDIA_BIN || file.createdBy !== user) return null
+  const users = await slidesUsingImage(config, fileZuid, fetcher)
+  if (users.some(zuid => zuid !== slideZuid)) return null
+  if (slideZuid) {
+    const slide = rawItem(record(await call(config, fetcher, { kind: 'read', zuid: slideZuid }))['data'])
+    if (!slide || !isNational(slide.data) || slide.createdBy !== user) return null
+    if (!(await neverPublished(config, slideZuid, fetcher))) return null
+  }
+  const form = new FormData()
+  form.append('file_id', fileZuid)
+  form.append('file', new Blob([bytes as BlobPart], { type }), file.filename)
+  await send(config, fetcher, { url: REPLACE_URL, method: 'PUT', body: form })
+  return { zuid: fileZuid, url: file.url }
 }
