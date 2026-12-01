@@ -22,6 +22,7 @@ import recordTableStyles from '../../components/workspace-styles/record-table.mo
 import listInspectorStyles from '../../components/workspace-styles/list-inspector.module.css'
 import { useRouter } from 'next/navigation'
 import type { PersonRow } from '../../lib/people.ts'
+import { TOOL_ROLES } from '../../lib/tool-roles.ts'
 import { PersonEditor } from './person-editor.tsx'
 import type { AccessSite } from './use-person-access-draft.ts'
 
@@ -254,7 +255,7 @@ export function PeopleWorkspace({
                   ['Admin', 'Pages and shared building blocks on their assigned sites.'],
                   ['Site editor', 'Edits and publishes the pages their access allows.'],
                   ['Content creator', 'Prepares drafts and submits changes for approval.'],
-                  ['Disaster Manager', 'Edits and publishes the Current Disasters cards on salvationarmyusa.org.'],
+                  ...TOOL_ROLES.map(entry => [entry.role, entry.description]),
                 ].map(([name, description]) => (
                   <div key={name} className={recordTableStyles.rowCopy}>
                     <strong>{name}</strong>

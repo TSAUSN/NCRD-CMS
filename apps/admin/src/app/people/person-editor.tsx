@@ -1,6 +1,7 @@
 import { Button, Card, Field, DetailPanel, Disclosure, TextLink, Badge, ActionNote } from '../../components/ui/index.ts'
 import { ConfirmDialog } from '../../components/confirm.tsx'
 import { personAccessSummary, personRoles } from '../../lib/people-access.ts'
+import { TOOL_ROLES } from '../../lib/tool-roles.ts'
 import type { SiteAssignment } from '../../lib/people.ts'
 import { resendInvitation, type PeopleResult } from './actions.ts'
 import { usePersonAccessDraft, type PersonEditorProps } from './use-person-access-draft.ts'
@@ -25,7 +26,7 @@ export function PersonEditor(props: PersonEditorProps) {
     email,
     status,
     memberships,
-    disasterManager,
+    tools,
     busy,
     availableSites,
     unavailable,
@@ -62,7 +63,7 @@ export function PersonEditor(props: PersonEditorProps) {
               type="submit"
               form={formId}
               disabled={
-                busy || unavailable || !name.trim() || (!person && memberships.length === 0 && !disasterManager)
+                busy || unavailable || !name.trim() || (!person && memberships.length === 0 && tools.length === 0)
               }
             >
               {pending
@@ -209,19 +210,28 @@ export function PersonEditor(props: PersonEditorProps) {
               {!person?.super_admin && (
                 <fieldset className={workspaceFormsStyles.formChoices + ' ' + workspace.denseStack} aria-label="Tools">
                   <h3 className={workspace.sectionHeading}>Tools</h3>
-                  <label className={selectionControlsStyles.checkRow}>
-                    <input
-                      type="checkbox"
-                      aria-describedby="person-disaster-manager-help"
-                      checked={disasterManager}
-                      onChange={event => change({ disasterManager: event.target.checked })}
-                    />
-                    <span>Disaster Manager</span>
-                  </label>
-                  <p className="hint" id="person-disaster-manager-help">
-                    Edits and publishes the Current Disasters cards on salvationarmyusa.org. With no site access, they
-                    see only Current Disasters.
-                  </p>
+                  {TOOL_ROLES.map(entry => (
+                    <div key={entry.tool}>
+                      <label className={selectionControlsStyles.checkRow}>
+                        <input
+                          type="checkbox"
+                          aria-describedby={`person-tool-${entry.tool}-help`}
+                          checked={tools.includes(entry.tool)}
+                          onChange={event =>
+                            change({
+                              tools: event.target.checked
+                                ? [...tools, entry.tool]
+                                : tools.filter(tool => tool !== entry.tool),
+                            })
+                          }
+                        />
+                        <span>{entry.role}</span>
+                      </label>
+                      <p className="hint" id={`person-tool-${entry.tool}-help`}>
+                        {entry.description} With no site access, they see only {entry.label}.
+                      </p>
+                    </div>
+                  ))}
                 </fieldset>
               )}
               <Disclosure

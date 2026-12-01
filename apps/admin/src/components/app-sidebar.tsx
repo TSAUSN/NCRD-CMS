@@ -53,6 +53,7 @@ const NAV_ICON = {
   settings: IconSettings,
   activity: IconClock,
   disasters: IconAlert,
+  theaterImages: IconImage,
 } as const
 function NavIcon({ name }: { name: NavIconName }) {
   const Glyph = NAV_ICON[name]

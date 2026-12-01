@@ -233,6 +233,11 @@ provider. See [environment prerequisites](handbook/hosting/environments.md) and
    publish that item, granted on that item only where Zesty allows it). The
    page is fixed in code, not configuration. Without them the screen explains
    what is missing.
+   **Theater Images (optional, admin only).** Uses the same two settings; the
+   token's role must also be able to create and edit Hero Sliders items and
+   upload to Zesty Media. Optional `ZESTY_PREPROD_URL` is the preprod link shown
+   in the editor; it may carry the preview password (`?zpw=…`), so keep it in
+   Secret Manager. Without it the link opens preprod's password prompt.
 6. **Continuous worker, monitoring and scheduling.** The finite drain defers
    section thumbnails to the browser-capable `worker` role. Supply that worker
    on a suitable separate host for the complete section-library experience.

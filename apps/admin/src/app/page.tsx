@@ -3,6 +3,7 @@ import { toolsOnly } from '@cms/domain'
 import { AdminHome } from '../components/admin-home.tsx'
 import { primaryWorkspaceSlug } from '../lib/site-installation-settings.ts'
 import { EditorHome } from '../components/editor-home.tsx'
+import { firstToolHref } from '../lib/tool-roles.ts'
 import { editorialStoryHome } from '../lib/editor-home.ts'
 import { GuardedLink as Link } from '../components/guarded-link.tsx'
 import { currentSession } from '../lib/session.ts'
@@ -39,8 +40,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     )
   }
 
-  // A Disaster Manager with no other access has one destination.
-  if (toolsOnly(session.principal)) redirect('/tools/current-disasters')
+  // A tool role with no other access (Disaster Manager, USN Theater Image Manager) lands on their tool.
+  if (toolsOnly(session.principal)) redirect(firstToolHref(session.principal.tools) ?? '/sign-in')
 
   const [sites, role, pages, reviewCounts] = await Promise.all([
     listSites(session.principal.userId),

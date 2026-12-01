@@ -18,6 +18,7 @@ describe('the sidebar’s destinations', () => {
       '/domains',
       '/activity',
       '/tools/current-disasters',
+      '/tools/theater-images',
     ])
   })
 
@@ -42,6 +43,33 @@ describe('the sidebar’s destinations', () => {
         label: 'CMS',
         items: [{ href: '/tools/current-disasters', label: 'Current Disasters', icon: 'disasters', match: 'prefix' }],
       },
+    ])
+  })
+
+  it('offers Theater Images only to super admins and USN Theater Image Managers', () => {
+    const editor = { isSuperAdmin: false, memberships: new Map([['abc', 'site_admin']]) }
+    expect(navigationFor(undefined, editor)[0]!.items.map(item => item.href)).not.toContain('/tools/theater-images')
+    const disasterManager = { ...editor, tools: new Set(['current_disasters']) }
+    expect(navigationFor(undefined, disasterManager)[0]!.items.map(item => item.href)).not.toContain(
+      '/tools/theater-images',
+    )
+    expect(
+      navigationFor(undefined, { ...editor, tools: new Set(['theater_images']) })[0]!.items.map(item => item.href),
+    ).toEqual(expect.arrayContaining(['/tools/theater-images']))
+  })
+
+  it('scopes a USN Theater Image Manager with no other access to Theater Images alone', () => {
+    const manager = { isSuperAdmin: false, memberships: new Map<string, string>(), tools: new Set(['theater_images']) }
+    expect(navigationFor(undefined, manager)).toEqual([
+      {
+        label: 'CMS',
+        items: [{ href: '/tools/theater-images', label: 'Theater Images', icon: 'theaterImages', match: 'prefix' }],
+      },
+    ])
+    const both = { ...manager, tools: new Set(['theater_images', 'current_disasters']) }
+    expect(navigationFor(undefined, both)[0]!.items.map(item => item.href)).toEqual([
+      '/tools/current-disasters',
+      '/tools/theater-images',
     ])
   })
 
@@ -134,6 +162,7 @@ describe('the sidebar’s destinations', () => {
         'settings',
         'activity',
         'disasters',
+        'theaterImages',
       ]),
     )
   })

@@ -22,11 +22,13 @@ can differ between websites; **People & access** shows actual assignments.
 | Division team member | Assigned division's chapters and existing approval workflow | Other divisions and global account management |
 | Comment-only reviewer | Existing comment-only review access | Content changes and publication |
 | Disaster Manager | Editing and publishing the Current Disasters cards on salvationarmyusa.org | Everything else. With no site access, they see only **Current Disasters** |
+| USN Theater Image Manager | Adding national hero slides on salvationarmyusa.org and saving them as unpublished drafts for preprod | Publishing, published slides and everything else. With no site access, they see only **Theater Images** |
 
 Display names map to the existing permission identifiers: Super admin to
 `super_admin`, Admin to `site_admin`, Site editor to `editor`, Content creator
-to `contributor`. Disaster Manager is the `current_disasters` tool grant, not a
-site role; a Super admin ticks it under **Tools** in People & access. Assigned pages and divisions describe scope, not a new
+to `contributor`. Disaster Manager is the `current_disasters` tool grant and
+USN Theater Image Manager the `theater_images` tool grant, not site roles; a
+Super admin ticks them under **Tools** in People & access. Assigned pages and divisions describe scope, not a new
 whole-site role. Native content editors use the offered field controls; the
 older RoleViews proposal in [roles-draft.md](roles-draft.md) is not an authority
 to expose additional controls. Imported-site interfaces retain their existing

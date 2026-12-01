@@ -16,7 +16,7 @@ BEGIN
   IF NOT app.is_super_admin() THEN
     RAISE EXCEPTION 'only a super admin may add people' USING ERRCODE='CMS02';
   END IF;
-  IF COALESCE(p_tool,'') NOT IN ('current_disasters') THEN
+  IF COALESCE(p_tool,'') NOT IN ('current_disasters','theater_images') THEN
     RAISE EXCEPTION 'choose a known tool' USING ERRCODE='CMS04';
   END IF;
   clean_email:=lower(btrim(COALESCE(p_email,'')));

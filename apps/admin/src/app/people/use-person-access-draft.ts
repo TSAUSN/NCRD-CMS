@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation'
 import { useBrowserSetup } from '../../components/use-browser-setup.ts'
 import type { NavigationGuardState } from '../../lib/navigation-guard.ts'
 import type { PersonRow, SiteAssignment } from '../../lib/people.ts'
+import { isToolId, type ToolId } from '../../lib/tool-roles.ts'
 import { addPerson, invitePerson, updatePerson, type PeopleResult } from './actions.ts'
 
 export type AccessSite = { id: string; name: string; archived: boolean }
@@ -37,7 +38,7 @@ export function usePersonAccessDraft({
     email: person?.email ?? '',
     status: person?.status ?? 'active',
     memberships: person?.memberships ?? [],
-    disasterManager: Boolean(person?.tools.includes('current_disasters')),
+    tools: (person?.tools ?? []).filter(isToolId) as ToolId[],
     revision: person?.revision ?? '0',
   }
   const setup = useBrowserSetup({
@@ -79,13 +80,17 @@ export function usePersonAccessDraft({
         email: data.email,
         status: data.status,
         memberships,
-        // Drafts saved before the Disaster Manager choice existed start without it.
-        disasterManager: data.disasterManager === true,
+        // Drafts saved before tool roles were a list carried a Disaster Manager flag.
+        tools: Array.isArray(data.tools)
+          ? [...new Set(data.tools.filter(isToolId))]
+          : (data as { disasterManager?: unknown }).disasterManager === true
+            ? (['current_disasters'] as ToolId[])
+            : [],
         revision: data.revision,
       }
     },
   })
-  const { name, email, status, memberships, disasterManager, revision } = setup.value
+  const { name, email, status, memberships, tools, revision } = setup.value
   const busy = pending || setup.loading
   const assignedSites = new Set(person?.memberships.map(item => item.siteId))
   const availableSites = sites.filter(site => !site.archived || assignedSites.has(site.id))
@@ -132,10 +137,10 @@ export function usePersonAccessDraft({
   function save() {
     run(() =>
       person
-        ? updatePerson({ id: person.id, revision, name, status, memberships, disasterManager })
+        ? updatePerson({ id: person.id, revision, name, status, memberships, tools })
         : invitationsEnabled
-          ? invitePerson({ email, name, memberships, disasterManager })
-          : addPerson({ email, name, memberships, disasterManager }),
+          ? invitePerson({ email, name, memberships, tools })
+          : addPerson({ email, name, memberships, tools }),
     )
   }
 
@@ -152,7 +157,7 @@ export function usePersonAccessDraft({
     email,
     status,
     memberships,
-    disasterManager,
+    tools,
     busy,
     availableSites,
     unavailable,

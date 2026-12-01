@@ -7,6 +7,8 @@
 // names its icon with a string and the shell resolves it — which also means the
 // navigation can be asserted in a test without rendering anything.
 //
+import { TOOL_ROLES } from '../lib/tool-roles.ts'
+
 // It lists what V2 implements and nothing else. A destination joins this list
 // only with a real route and command surface; the remaining V1 gaps stay in the
 // interaction map rather than appearing here as dead links.
@@ -27,6 +29,7 @@ export type NavIconName =
   | 'settings'
   | 'activity'
   | 'disasters'
+  | 'theaterImages'
 
 export type NavItem = {
   href: string
@@ -71,6 +74,7 @@ export function navigationFor(
         { href: '/domains', label: 'Domains', icon: 'settings', match: 'prefix' },
         { href: '/activity', label: 'Activity', icon: 'activity', match: 'prefix' },
         { href: '/tools/current-disasters', label: 'Current Disasters', icon: 'disasters', match: 'prefix' },
+        { href: '/tools/theater-images', label: 'Theater Images', icon: 'theaterImages', match: 'prefix' },
       ],
     },
   ]
@@ -145,16 +149,17 @@ export function navigationFor(
     ([...(access.divisionScopes?.values() ?? [])].some(scope => scope.siteId === site.id) ||
       [...(access.pageScopes?.values() ?? [])].some(scope => scope.siteId === site.id)),
   )
-  // A Disaster Manager with no other access sees only Current Disasters.
+  // A tool role with no other access (Disaster Manager, USN Theater Image
+  // Manager) sees only the tools granted to them.
   if (
     access &&
     !access.isSuperAdmin &&
-    access.tools?.has('current_disasters') &&
+    access.tools?.size &&
     !access.memberships.size &&
     !access.pageScopes?.size &&
     !access.divisionScopes?.size
   )
-    return [{ label: 'CMS', items: groups[0]!.items.filter(item => item.icon === 'disasters') }]
+    return [{ label: 'CMS', items: groups[0]!.items.filter(item => toolOf(item) && mayUseTool(access, item)) }]
   return groups.map(group => ({
     ...group,
     items: group.items.filter(item =>
@@ -189,8 +194,8 @@ export function navigationFor(
                   access.memberships.get(site.id) !== 'site_admin' &&
                   item.label === 'Lists'
                 ? false
-                : item.icon === 'disasters'
-                  ? access?.isSuperAdmin === true || Boolean(access?.tools?.has('current_disasters'))
+                : toolOf(item)
+                  ? mayUseTool(access, item)
                   : item.href === '/domains'
                     ? access?.isSuperAdmin === true
                     : item.icon === 'people'
@@ -201,6 +206,17 @@ export function navigationFor(
                         : true,
     ),
   }))
+}
+
+/** The tool grant a sidebar item belongs to, if it is a tool. */
+function toolOf(item: NavItem) {
+  return TOOL_ROLES.find(entry => entry.href === item.href)
+}
+
+/** Tool tabs show only to super admins and people granted that tool. */
+function mayUseTool(access: NavigationAccess | undefined, item: NavItem): boolean {
+  const tool = toolOf(item)
+  return Boolean(tool && (access?.isSuperAdmin === true || access?.tools?.has(tool.tool)))
 }
 
 export function navItemIsCurrent(item: NavItem, pathname: string) {

@@ -56,9 +56,14 @@ it('adds scoped product access without queueing an invitation when delivery is o
 it('adds a Disaster Manager with no sites through the tool command, without an invitation', async () => {
   stubs.query.mockResolvedValue({ rows: [{ id: 'manager' }] })
   expect(
-    await invitePerson({ name: 'EDS manager', email: 'eds@example.test', memberships: [], disasterManager: true }),
+    await invitePerson({
+      name: 'EDS manager',
+      email: 'eds@example.test',
+      memberships: [],
+      tools: ['current_disasters'],
+    }),
   ).toMatchObject({ ok: true, message: expect.stringContaining('see only Current Disasters') })
-  expect(stubs.query).toHaveBeenCalledExactlyOnceWith('SELECT app.add_tool_person($1,$2,$3)', [
+  expect(stubs.query).toHaveBeenCalledExactlyOnceWith('SELECT app.add_tool_person($1,$2,$3) AS id', [
     'eds@example.test',
     'EDS manager',
     'current_disasters',
@@ -75,15 +80,12 @@ it('grants or removes Disaster Manager in the same transaction as the account sa
     name: 'Person',
     status: 'active',
     memberships: [],
-    disasterManager: true,
+    tools: ['current_disasters'],
   })
   expect(stubs.asUser).toHaveBeenCalledOnce()
-  expect(stubs.query).toHaveBeenLastCalledWith('SELECT app.set_tool_grant($1,$2,$3,$4)', [
-    'person',
-    '7',
-    'current_disasters',
-    true,
-  ])
+  expect(
+    stubs.query.mock.calls.filter(call => call[0] === 'SELECT app.set_tool_grant($1,$2,$3,$4)').map(call => call[1]),
+  ).toEqual([['person', '7', 'current_disasters', true]])
   stubs.query.mockClear()
   await updatePerson({
     id: 'person',
@@ -91,9 +93,44 @@ it('grants or removes Disaster Manager in the same transaction as the account sa
     name: 'Person',
     status: 'active',
     memberships: [],
-    disasterManager: false,
+    tools: [],
   })
   expect(stubs.query.mock.calls.map(call => call[0])).not.toContain('SELECT app.set_tool_grant($1,$2,$3,$4)')
+})
+
+it('adds a USN Theater Image Manager with no sites, ignoring tool names it does not know', async () => {
+  stubs.query.mockResolvedValue({ rows: [{ id: 'theater' }] })
+  expect(
+    await addPerson({
+      name: 'Theater manager',
+      email: 'theater@example.test',
+      memberships: [],
+      tools: ['theater_images', 'publish_everything' as never],
+    }),
+  ).toMatchObject({ ok: true, message: expect.stringContaining('USN Theater Image Manager added') })
+  expect(stubs.query).toHaveBeenCalledExactlyOnceWith('SELECT app.add_tool_person($1,$2,$3) AS id', [
+    'theater@example.test',
+    'Theater manager',
+    'theater_images',
+  ])
+})
+
+it('grants a second tool role without touching the first', async () => {
+  stubs.query.mockImplementation(async (sql: string, params?: unknown[]) =>
+    sql.includes('FROM app_users')
+      ? { rows: [{ revision: '3', granted: params?.[1] === 'current_disasters' }] }
+      : { rows: [] },
+  )
+  await updatePerson({
+    id: 'person',
+    revision: '3',
+    name: 'Person',
+    status: 'active',
+    memberships: [],
+    tools: ['current_disasters', 'theater_images'],
+  })
+  const grants = stubs.query.mock.calls.filter(call => call[0] === 'SELECT app.set_tool_grant($1,$2,$3,$4)')
+  expect(grants.map(call => call[1])).toEqual([['person', '3', 'theater_images', true]])
 })
 
 it('requires Super admin and a fresh hosted sign-in before adding someone', async () => {

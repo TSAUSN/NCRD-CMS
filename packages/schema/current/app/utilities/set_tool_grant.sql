@@ -14,7 +14,7 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('cms-people',0));
   actor:=app.require_actor();
   IF NOT app.is_super_admin() THEN RAISE EXCEPTION 'only a super admin may manage people' USING ERRCODE='CMS02'; END IF;
-  IF COALESCE(p_tool,'') NOT IN ('current_disasters') OR p_enabled IS NULL THEN
+  IF COALESCE(p_tool,'') NOT IN ('current_disasters','theater_images') OR p_enabled IS NULL THEN
     RAISE EXCEPTION 'choose a known tool' USING ERRCODE='CMS04';
   END IF;
   SELECT * INTO head FROM public.app_users WHERE id=p_user_id FOR UPDATE;

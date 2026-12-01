@@ -4027,3 +4027,26 @@ admits a tool-only person to sign in. The push action re-checks
 `app.can_use_tool` before calling Zesty. New cards start with the approved
 Hurricane Isaias placeholder image. Deploying needs the migrate job first.
 
+### 2026-12-01 — USN Theater Image Manager tool grant
+
+At Jon's request, a USN Theater Image Manager may use **Theater Images**, which
+adds national slides to the Zesty "Hero Sliders" dataset
+(`6-d4c0fbbee5-8j61c9`) and saves them without publishing, so they show on the
+preprod WebEngine site for review. Migration 0214 adds `theater_images` to the
+tool grants from 0213; nothing else about grants changes. People & access now
+lists tool roles from one catalog (`apps/admin/src/lib/tool-roles.ts`).
+
+The client in `zesty-hero-slides.ts` has no publish operation, and its allowlist
+refuses Zesty's publishing endpoints. It lists only slides whose Display on
+National is Yes and edits only those never published, so a save cannot change
+what the live site shows; published slides are view-only. New slides always set
+Display on National to Yes, which the editor does not show. Sort order and the
+territory, division and location fields are not written. Content is plain
+paragraphs; formatted content is kept as it is unless replaced.
+
+Images upload through `/api/tools/theater-images/images` to the top folder of
+the national media bin (`1-122953a7-6ldqm4`). The browser and the route both
+refuse files over 1 MB (1,000,000 bytes), and the route accepts only JPEG, PNG
+or WebP by their bytes. The editor warns that images must be optimized for the
+web first. The preprod link comes from `ZESTY_PREPROD_URL` because it may carry
+the preview password. Deploying needs the migrate job first.

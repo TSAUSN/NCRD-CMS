@@ -840,6 +840,10 @@
     {
       "name": "0213_disaster_managers.sql",
       "checksum": "083bd3a75459a14a"
+    },
+    {
+      "name": "0214_theater_image_managers.sql",
+      "checksum": "b123d3e709c4aafd"
     }
   ]
 }
