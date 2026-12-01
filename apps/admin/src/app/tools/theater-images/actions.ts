@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { theaterImagesUser } from '../../../lib/theater-images-access.ts'
 import { ITEM_ZUID, validateSlide, type SlideFields, type SlideProblem } from '../../../lib/hero-slides.ts'
-import { createSlide, saveSlide } from '../../../lib/zesty-hero-slides.ts'
+import { createSlide, deleteSlide, saveSlide } from '../../../lib/zesty-hero-slides.ts'
 import { zestyConfig, ZestyError } from '../../../lib/zesty-disasters.ts'
 
 export type SaveResult =
@@ -87,5 +87,32 @@ export async function saveHeroSlide(input: { zuid: unknown; version: unknown; fi
       return { ok: false, message: error.message, ...(error.kind === 'conflict' ? { conflict: true as const } : {}) }
     console.error(JSON.stringify({ event: 'zesty_hero_slide_failed', message: (error as Error).message }))
     return { ok: false, message: 'The slide could not be saved. Reload to check Zesty before trying again.' }
+  }
+}
+
+/**
+ * Deletes a national slide that this CMS created and that has never been
+ * published. Slides made by anyone else in Zesty, and anything ever live, stay.
+ */
+export async function deleteHeroSlide(input: {
+  zuid: unknown
+  version: unknown
+}): Promise<{ ok: boolean; message: string }> {
+  const person = await theaterImagesUser()
+  if (!person) return { ok: false, message: 'Only a USN Theater Image Manager or super admin can delete slides.' }
+  const { zuid, version } = input
+  if (typeof zuid !== 'string' || !ITEM_ZUID.test(zuid) || typeof version !== 'number' || !Number.isInteger(version))
+    return { ok: false, message: 'The slide could not be read. Reload the page and try again.' }
+  const settings = zestyConfig()
+  if (!settings.ok) return { ok: false, message: 'The Zesty connection is not set up on this server.' }
+  try {
+    await deleteSlide(settings.config, zuid, version)
+    console.info(JSON.stringify({ event: 'zesty_hero_slide_deleted', user: person.email, item: zuid, version }))
+    revalidatePath('/tools/theater-images')
+    return { ok: true, message: 'Slide deleted.' }
+  } catch (error) {
+    if (error instanceof ZestyError) return { ok: false, message: error.message }
+    console.error(JSON.stringify({ event: 'zesty_hero_slide_delete_failed', message: (error as Error).message }))
+    return { ok: false, message: 'The slide could not be deleted. Reload to check Zesty before trying again.' }
   }
 }

@@ -28,7 +28,7 @@ export const TOOL_ROLES: readonly ToolRole[] = [
     label: 'Theater Images',
     href: '/tools/theater-images',
     description:
-      'Adds national hero slides on salvationarmyusa.org as drafts for the preprod site. Cannot publish them.',
+      'Adds national hero slides on salvationarmyusa.org as drafts for the preprod site, and deletes its own unpublished ones. Cannot publish.',
   },
 ]
 

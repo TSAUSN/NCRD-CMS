@@ -2,7 +2,8 @@
 import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Badge, Button, Card, CardContent, Field, Note } from '../../../components/ui/index.ts'
-import { IconExternal, IconImage, IconPlus } from '../../../components/icons.tsx'
+import { IconExternal, IconImage, IconPlus, IconTrash } from '../../../components/icons.tsx'
+import { ConfirmDialog } from '../../../components/confirm.tsx'
 import {
   blankSlide,
   formatBytes,
@@ -14,7 +15,7 @@ import {
   type SlideProblem,
 } from '../../../lib/hero-slides.ts'
 import type { HeroSlide } from '../../../lib/zesty-hero-slides.ts'
-import { saveHeroSlide } from './actions.ts'
+import { deleteHeroSlide, saveHeroSlide } from './actions.ts'
 import selectionControlsStyles from '../../../components/workspace-styles/selection-controls.module.css'
 import styles from './slide-editor.module.css'
 
@@ -50,6 +51,28 @@ export function SlideEditor({ slides, preprodUrl }: Props) {
   const [showProblems, setShowProblems] = useState(false)
   const [pending, startTransition] = useTransition()
   const drafts = slides.filter(slide => slide.draft).length
+  const [deleting, setDeleting] = useState<HeroSlide | null>(null)
+  const [deleteError, setDeleteError] = useState<string | undefined>()
+
+  function confirmDelete() {
+    const slide = deleting
+    if (!slide) return
+    startTransition(async () => {
+      try {
+        const result = await deleteHeroSlide({ zuid: slide.zuid, version: slide.version })
+        if (!result.ok) {
+          setDeleteError(result.message)
+          return
+        }
+        setDeleting(null)
+        if (draft?.zuid === slide.zuid) setDraft(null)
+        setOutcome({ ok: true, message: `Deleted “${slide.fields.title || 'Untitled slide'}”.` })
+        router.refresh()
+      } catch {
+        setDeleteError('The delete could not be confirmed. Reload to check Zesty before trying again.')
+      }
+    })
+  }
 
   function open(next: Draft) {
     setDraft(next)
@@ -158,6 +181,7 @@ export function SlideEditor({ slides, preprodUrl }: Props) {
             <div className={styles.itemText}>
               <div className={styles.badges}>
                 {slide.draft ? <Badge tone="pending">Unpublished draft</Badge> : <Badge>Published before</Badge>}
+                {slide.createdHere && <Badge tone="info">Created in CMS</Badge>}
                 {draft?.zuid === slide.zuid && <Badge tone="info">Editing</Badge>}
               </div>
               <h3 className={styles.title}>{slide.fields.title || 'Untitled slide'}</h3>
@@ -168,9 +192,25 @@ export function SlideEditor({ slides, preprodUrl }: Props) {
             </div>
             <div className={styles.itemActions}>
               {slide.draft ? (
-                <Button variant="secondary" size="s" disabled={pending} onClick={() => editSlide(slide)}>
-                  Edit
-                </Button>
+                <>
+                  <Button variant="secondary" size="s" disabled={pending} onClick={() => editSlide(slide)}>
+                    Edit
+                  </Button>
+                  {slide.createdHere && (
+                    <Button
+                      variant="tertiary"
+                      size="s"
+                      disabled={pending}
+                      aria-label={`Delete ${slide.fields.title || 'untitled slide'}`}
+                      onClick={() => {
+                        setDeleteError(undefined)
+                        setDeleting(slide)
+                      }}
+                    >
+                      <IconTrash size={16} /> Delete
+                    </Button>
+                  )}
+                </>
               ) : (
                 <span className={styles.meta}>Change in Zesty</span>
               )}
@@ -178,6 +218,24 @@ export function SlideEditor({ slides, preprodUrl }: Props) {
           </li>
         ))}
       </ol>
+
+      {deleting && (
+        <ConfirmDialog
+          title="Delete this slide?"
+          what={
+            <>
+              “{deleting.fields.title || 'Untitled slide'}” will be removed from Zesty’s Hero Sliders and will no longer
+              show on preprod.
+            </>
+          }
+          reassurance="It has never been published, so the live site is not affected. Its uploaded image stays in Zesty Media."
+          confirmLabel="Delete slide"
+          pending={pending}
+          error={deleteError}
+          onConfirm={confirmDelete}
+          onCancel={() => setDeleting(null)}
+        />
+      )}
     </div>
   )
 }

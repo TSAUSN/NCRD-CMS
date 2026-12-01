@@ -22,7 +22,7 @@ can differ between websites; **People & access** shows actual assignments.
 | Division team member | Assigned division's chapters and existing approval workflow | Other divisions and global account management |
 | Comment-only reviewer | Existing comment-only review access | Content changes and publication |
 | Disaster Manager | Editing and publishing the Current Disasters cards on salvationarmyusa.org | Everything else. With no site access, they see only **Current Disasters** |
-| USN Theater Image Manager | Adding national hero slides on salvationarmyusa.org and saving them as unpublished drafts for preprod | Publishing, published slides and everything else. With no site access, they see only **Theater Images** |
+| USN Theater Image Manager | Adding national hero slides on salvationarmyusa.org, saving them as unpublished drafts for preprod, and deleting unpublished slides created in the CMS | Publishing, published slides and everything else. With no site access, they see only **Theater Images** |
 
 Display names map to the existing permission identifiers: Super admin to
 `super_admin`, Admin to `site_admin`, Site editor to `editor`, Content creator

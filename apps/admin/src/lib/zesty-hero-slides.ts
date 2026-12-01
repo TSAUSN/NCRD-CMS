@@ -3,7 +3,9 @@
 //
 // The tool saves national Hero Slides as new, unpublished versions so they show
 // on the preprod site for review. It cannot publish: there is no publish
-// operation below, and the allowlist refuses Zesty's publishing endpoints.
+// operation below, and the allowlist refuses Zesty's publishing endpoints. It
+// can delete only slides this CMS created (Zesty records the token's user as
+// their creator) that have never been published.
 //
 // It reaches one dataset (Hero Sliders) and one media bin, both pinned here
 // rather than in settings. Every request is built from these constants, checked
@@ -53,6 +55,8 @@ export type HeroSlide = {
   imageUrl: string | null
   /** Never published, so a save cannot change what the live site shows. Only these can be edited here. */
   draft: boolean
+  /** Created through this CMS's Zesty token. Only unpublished slides created here can be deleted. */
+  createdHere: boolean
 }
 
 export type ZestyOperation =
@@ -62,6 +66,8 @@ export type ZestyOperation =
   | { kind: 'create'; data: Record<string, unknown> }
   | { kind: 'save'; zuid: string; data: Record<string, unknown> }
   | { kind: 'file'; zuid: string }
+  | { kind: 'whoami' }
+  | { kind: 'delete'; zuid: string }
 
 type Fetch = typeof fetch
 
@@ -70,12 +76,13 @@ function itemsUrl(config: ZestyConfig) {
 }
 const MEDIA_FILE = 'https://media-manager.api.zesty.io/file/'
 const UPLOAD_URL = `https://media-storage.api.zesty.io/upload/gcp/${HERO_MEDIA_STORAGE}`
+const VERIFY_URL = 'https://auth.api.zesty.io/verify'
 
 /** Builds a request from the pinned dataset. A caller's ZUIDs are checked against their exact shape first. */
 export function zestyRequest(
   config: ZestyConfig,
   operation: ZestyOperation,
-): { url: string; method: 'GET' | 'POST' | 'PATCH'; body?: string } {
+): { url: string; method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: string } {
   const items = itemsUrl(config)
   const item = (zuid: string) => {
     if (!ITEM_ZUID.test(zuid)) throw new ZestyError('That slide reference is not valid.')
@@ -104,10 +111,14 @@ export function zestyRequest(
     case 'file':
       if (!FILE_ZUID.test(operation.zuid)) throw new ZestyError('That image reference is not valid.')
       return { url: MEDIA_FILE + operation.zuid, method: 'GET' }
+    case 'whoami':
+      return { url: VERIFY_URL, method: 'GET' }
+    case 'delete':
+      return { url: item(operation.zuid), method: 'DELETE' }
   }
 }
 
-/** The only requests this tool may send. Publishing endpoints never match. */
+/** The only requests this tool may send. Publishing endpoints never match; deletes reach single slides only. */
 export function allowedRequest(config: ZestyConfig, request: { url: string; method: string }): boolean {
   const items = itemsUrl(config)
   const escaped = items.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -118,9 +129,11 @@ export function allowedRequest(config: ZestyConfig, request: { url: string; meth
         new RegExp(`^${escaped}\\?limit=${PAGE_SIZE}&page=[1-9][0-9]?$`).test(request.url) ||
         item.test(request.url) ||
         new RegExp(`^${escaped}/7-[a-z0-9]+-[a-z0-9]+/publishings$`).test(request.url) ||
-        /^https:\/\/media-manager\.api\.zesty\.io\/file\/3-[a-z0-9]+-[a-z0-9]+$/.test(request.url)
+        /^https:\/\/media-manager\.api\.zesty\.io\/file\/3-[a-z0-9]+-[a-z0-9]+$/.test(request.url) ||
+        request.url === VERIFY_URL
       )
     case 'PATCH':
+    case 'DELETE':
       return item.test(request.url)
     case 'POST':
       return request.url === items || request.url === UPLOAD_URL
@@ -187,7 +200,13 @@ function isNational(data: Record<string, unknown>): boolean {
   return data[NATIONAL] === 1 || data[NATIONAL] === '1' || data[NATIONAL] === true
 }
 
-type RawItem = { zuid: string; version: number; updatedAt: string | null; data: Record<string, unknown> }
+type RawItem = {
+  zuid: string
+  version: number
+  updatedAt: string | null
+  createdBy: string | null
+  data: Record<string, unknown>
+}
 
 function rawItem(value: unknown): RawItem | null {
   const item = record(value)
@@ -199,11 +218,12 @@ function rawItem(value: unknown): RawItem | null {
     zuid,
     version,
     updatedAt: typeof meta['updatedAt'] === 'string' ? meta['updatedAt'] : null,
+    createdBy: typeof meta['createdByUserZUID'] === 'string' ? meta['createdByUserZUID'] : null,
     data: record(item['data']),
   }
 }
 
-function slideFrom(raw: RawItem, draft: boolean, imageUrl: string | null): HeroSlide {
+function slideFrom(raw: RawItem, draft: boolean, imageUrl: string | null, tokenUser: string | null = null): HeroSlide {
   const contentHtml = str(raw.data[FIELD.content])
   const content = contentFromHtml(contentHtml)
   const image = str(raw.data[FIELD.image]).split(',')[0]?.trim() ?? ''
@@ -226,6 +246,7 @@ function slideFrom(raw: RawItem, draft: boolean, imageUrl: string | null): HeroS
     contentHtml,
     imageUrl,
     draft,
+    createdHere: Boolean(tokenUser && raw.createdBy === tokenUser),
   }
 }
 
@@ -242,6 +263,19 @@ async function neverPublished(config: ZestyConfig, zuid: string, fetcher: Fetch)
   const list = body['data']
   if (!Array.isArray(list)) throw new ZestyError('Zesty did not say whether this slide has been published.')
   return list.length === 0
+}
+
+const tokenUsers = new Map<string, string>()
+
+/** The Zesty user behind the access token: the creator Zesty records on slides this CMS makes. */
+export async function tokenUser(config: ZestyConfig, fetcher: Fetch = fetch): Promise<string> {
+  const known = tokenUsers.get(config.token)
+  if (known) return known
+  const meta = record(record(await call(config, fetcher, { kind: 'whoami' }))['meta'])
+  const zuid = str(meta['userZuid'])
+  if (!/^[0-9]+-[a-z0-9]+-[a-z0-9]+$/.test(zuid)) throw new ZestyError('Zesty did not say which user the token is.')
+  tokenUsers.set(config.token, zuid)
+  return zuid
 }
 
 /** Runs `work` over `items`, at most `width` at a time. */
@@ -274,13 +308,15 @@ export async function listNationalSlides(config: ZestyConfig, fetcher: Fetch = f
     }
     page += pages.length
   }
+  // Without the token's identity nothing is marked deletable; listing still works.
+  const user = await tokenUser(config, fetcher).catch(() => null)
   const slides = await inBatches(national, 8, async raw => {
     const image = slideFrom(raw, false, null).fields.image
     const [draft, url] = await Promise.all([
       neverPublished(config, raw.zuid, fetcher).catch(() => false),
       image ? imageUrl(config, image, fetcher).catch(() => null) : null,
     ])
-    return slideFrom(raw, draft, url)
+    return slideFrom(raw, draft, url, user)
   })
   return slides.sort(
     (a, b) =>
@@ -386,4 +422,32 @@ export function preprodUrl(env: Record<string, string | undefined> = process.env
   } catch {
     return PREPROD_DEFAULT
   }
+}
+
+/**
+ * Deletes a slide this CMS created. Refuses a slide that is not national, was
+ * created by anyone else, has ever been published, or changed since the editor
+ * listed it.
+ */
+export async function deleteSlide(
+  config: ZestyConfig,
+  zuid: string,
+  expectedVersion: number,
+  fetcher: Fetch = fetch,
+): Promise<void> {
+  const current = rawItem(record(await call(config, fetcher, { kind: 'read', zuid }))['data'])
+  if (!current || current.zuid !== zuid)
+    throw new ZestyError('Zesty returned a different slide, so nothing was deleted.')
+  if (!isNational(current.data))
+    throw new ZestyError('This slide is not a national slide, so it cannot be deleted here.')
+  if (current.createdBy !== (await tokenUser(config, fetcher)))
+    throw new ZestyError('Only slides created in this CMS can be deleted here.')
+  if (!(await neverPublished(config, zuid, fetcher)))
+    throw new ZestyError('This slide has been published, so it can only be removed in Zesty.', 'conflict')
+  if (current.version !== expectedVersion)
+    throw new ZestyError(
+      'This slide changed after you opened the page. Reload and check it before deleting.',
+      'conflict',
+    )
+  await call(config, fetcher, { kind: 'delete', zuid })
 }

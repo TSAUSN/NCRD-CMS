@@ -4050,3 +4050,14 @@ refuse files over 1 MB (1,000,000 bytes), and the route accepts only JPEG, PNG
 or WebP by their bytes. The editor warns that images must be optimized for the
 web first. The preprod link comes from `ZESTY_PREPROD_URL` because it may carry
 the preview password. Deploying needs the migrate job first.
+
+### 2026-12-01 — Theater Images may delete its own unpublished slides
+
+At Jon's request, Theater Images can delete a national slide only when this CMS
+created it (Zesty's `createdByUserZUID` is the access token's user, read from
+`auth.api.zesty.io/verify` at run time so a different production token still
+works) and it has never been published. Slides made by people in Zesty and
+anything ever live cannot be deleted here. The delete re-reads the slide and
+checks all of this, plus its version, before sending one item `DELETE`; the
+allowlist permits `DELETE` on single Hero Sliders items only. Uploaded images
+stay in Zesty Media. Deletes are logged with the user. No schema change.

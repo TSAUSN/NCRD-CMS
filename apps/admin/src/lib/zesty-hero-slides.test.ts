@@ -2,8 +2,16 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 const { zestyConfig } = await import('./zesty-disasters.ts')
-const { allowedRequest, createSlide, listNationalSlides, preprodUrl, saveSlide, uploadSlideImage, zestyRequest } =
-  await import('./zesty-hero-slides.ts')
+const {
+  allowedRequest,
+  createSlide,
+  deleteSlide,
+  listNationalSlides,
+  preprodUrl,
+  saveSlide,
+  uploadSlideImage,
+  zestyRequest,
+} = await import('./zesty-hero-slides.ts')
 
 const settings = zestyConfig({ ZESTY_INSTANCE_ZUID: '8-abc123-def456', ZESTY_API_TOKEN: 'sample-token' })
 if (!settings.ok) throw Error('sample settings should be valid')
@@ -32,7 +40,6 @@ describe('what the tool may send to Zesty', () => {
   it('has no way to publish', () => {
     expect(allowedRequest(config, { url: `${ITEMS}/publishings/batch`, method: 'POST' })).toBe(false)
     expect(allowedRequest(config, { url: `${ITEMS}/${SLIDE}/publishings`, method: 'POST' })).toBe(false)
-    expect(allowedRequest(config, { url: `${ITEMS}/${SLIDE}`, method: 'DELETE' })).toBe(false)
     expect(allowedRequest(config, { url: `${ITEMS}/${SLIDE}`, method: 'PUT' })).toBe(false)
   })
 
@@ -168,5 +175,70 @@ describe('preprod link', () => {
     )
     expect(preprodUrl({ ZESTY_PREPROD_URL: 'javascript:alert(1)' })).toBe('https://8hxvw8tw-dev.webengine.zesty.io/')
     expect(preprodUrl({ ZESTY_PREPROD_URL: 'https://evil.example/' })).toBe('https://8hxvw8tw-dev.webengine.zesty.io/')
+  })
+})
+
+describe('deleting', () => {
+  const TOKEN_USER = '55-d0e7bdfcf9-c4h4sx'
+  function deleting(meta: Record<string, unknown>, data: Record<string, unknown>, published: unknown[] = []) {
+    return vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === 'https://auth.api.zesty.io/verify') return reply(200, { meta: { userZuid: TOKEN_USER } })
+      if (url.endsWith('/publishings')) return reply(200, { data: published })
+      if (init?.method === 'DELETE') return reply(200, { data: {} })
+      return reply(200, { data: { meta: { ZUID: SLIDE, version: 2, ...meta }, data } })
+    })
+  }
+
+  it('deletes an unpublished national slide this CMS created', async () => {
+    const fetcher = deleting({ createdByUserZUID: TOKEN_USER }, { display_on_national: 1 })
+    await deleteSlide(config, SLIDE, 2, fetcher as unknown as typeof fetch)
+    const deletes = fetcher.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => url)
+    expect(deletes).toEqual([`${ITEMS}/${SLIDE}`])
+  })
+
+  it('refuses slides made by people in Zesty, published, non-national or changed slides', async () => {
+    for (const [fetcher, version, message] of [
+      [deleting({ createdByUserZUID: '5-a4f08beaa1-hdldn0' }, { display_on_national: 1 }), 2, /created in this CMS/],
+      [deleting({ createdByUserZUID: TOKEN_USER }, { display_on_national: 1 }, [{ version: 1 }]), 2, /published/],
+      [deleting({ createdByUserZUID: TOKEN_USER }, { display_on_national: 0 }), 2, /not a national slide/],
+      [deleting({ createdByUserZUID: TOKEN_USER }, { display_on_national: 1 }), 1, /changed after you opened/],
+    ] as const) {
+      await expect(deleteSlide(config, SLIDE, version, fetcher as unknown as typeof fetch)).rejects.toThrow(message)
+      expect(fetcher.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+    }
+  })
+
+  it('may delete single slides only, never the model or other content', () => {
+    expect(allowedRequest(config, { url: `${ITEMS}/${SLIDE}`, method: 'DELETE' })).toBe(true)
+    expect(allowedRequest(config, { url: ITEMS, method: 'DELETE' })).toBe(false)
+    expect(
+      allowedRequest(config, {
+        url: 'https://8-abc123-def456.api.zesty.io/v1/content/models/6-c2b7f2a9ad-k4frxv/items/7-beb69fc0fa-zk6tts',
+        method: 'DELETE',
+      }),
+    ).toBe(false)
+  })
+
+  it('marks only slides created through the token as created here', async () => {
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === 'https://auth.api.zesty.io/verify') return reply(200, { meta: { userZuid: TOKEN_USER } })
+      if (url === `${ITEMS}?limit=100&page=1`)
+        return reply(200, {
+          data: [
+            { meta: { ZUID: SLIDE, version: 1, createdByUserZUID: TOKEN_USER }, data: { display_on_national: 1 } },
+            {
+              meta: { ZUID: '7-cccccccccc-dddddd', version: 1, createdByUserZUID: '5-a4f08beaa1-hdldn0' },
+              data: { display_on_national: 1 },
+            },
+          ],
+        })
+      if (url.endsWith('/publishings')) return reply(200, { data: [] })
+      return reply(200, { data: [] })
+    })
+    const slides = await listNationalSlides(config, fetcher as unknown as typeof fetch)
+    expect(slides.map(slide => [slide.zuid, slide.createdHere])).toEqual([
+      [SLIDE, true],
+      ['7-cccccccccc-dddddd', false],
+    ])
   })
 })
