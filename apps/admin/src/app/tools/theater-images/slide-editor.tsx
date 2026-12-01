@@ -1,14 +1,11 @@
 'use client'
-import { useRef, useState, useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Badge, Button, Card, CardContent, Field, Note } from '../../../components/ui/index.ts'
+import { Badge, Button, Card, CardContent, Field } from '../../../components/ui/index.ts'
 import { IconExternal, IconImage, IconPlus, IconTrash } from '../../../components/icons.tsx'
 import { ConfirmDialog } from '../../../components/confirm.tsx'
 import {
   blankSlide,
-  formatBytes,
-  MAX_SLIDE_IMAGE_BYTES,
-  SLIDE_IMAGE_TYPES,
   validateSlide,
   type SlideField,
   type SlideFields,
@@ -16,7 +13,7 @@ import {
 } from '../../../lib/hero-slides.ts'
 import type { HeroSlide } from '../../../lib/zesty-hero-slides.ts'
 import { deleteHeroSlide, saveHeroSlide } from './actions.ts'
-import selectionControlsStyles from '../../../components/workspace-styles/selection-controls.module.css'
+import { ZestyImageField } from '../zesty-image-field.tsx'
 import styles from './slide-editor.module.css'
 
 type Props = { slides: HeroSlide[]; preprodUrl: string }
@@ -32,8 +29,6 @@ type Draft = {
 }
 
 type Outcome = { ok: boolean; message: string }
-
-const MAX_LABEL = formatBytes(MAX_SLIDE_IMAGE_BYTES)
 
 function PreprodLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
@@ -300,7 +295,10 @@ function SlideForm({
           <textarea rows={4} value={draft.fields.content} onChange={event => set({ content: event.target.value })} />
         </Field>
       )}
-      <ImageField
+      <ZestyImageField
+        id="slide-image"
+        endpoint="/api/tools/theater-images/images"
+        previewLabel="Slide image preview"
         imageUrl={draft.imageUrl}
         currentImage={draft.fields.image}
         slideZuid={draft.zuid}
@@ -332,109 +330,5 @@ function SlideForm({
         </span>
       </div>
     </form>
-  )
-}
-
-function ImageField({
-  imageUrl,
-  currentImage,
-  slideZuid,
-  error,
-  onUploaded,
-}: {
-  imageUrl: string | null
-  /** The slide's current image. The server overwrites it in place when that is safe. */
-  currentImage: string | null
-  slideZuid: string | null
-  error: string | undefined
-  onUploaded: (image: { zuid: string; url: string }) => void
-}) {
-  const input = useRef<HTMLInputElement>(null)
-  const [uploading, setUploading] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
-  const [replacedNote, setReplacedNote] = useState(false)
-
-  async function upload(file: File) {
-    setProblem(null)
-    setReplacedNote(false)
-    if (!(file.type in SLIDE_IMAGE_TYPES)) {
-      setProblem('Choose a JPEG, PNG or WebP image.')
-      return
-    }
-    if (file.size > MAX_SLIDE_IMAGE_BYTES) {
-      setProblem(
-        `This image is ${formatBytes(file.size)}. Images must be ${MAX_LABEL} or smaller. ` +
-          'Optimize it for the web (resize it and export it as a compressed JPEG or WebP), then upload it again.',
-      )
-      return
-    }
-    setUploading(true)
-    try {
-      const response = await fetch('/api/tools/theater-images/images', {
-        method: 'POST',
-        body: file,
-        headers: {
-          'content-type': file.type,
-          'x-image-name': encodeURIComponent(file.name),
-          ...(currentImage ? { 'x-replace-image': currentImage } : {}),
-          ...(slideZuid ? { 'x-slide': slideZuid } : {}),
-        },
-      })
-      const body = (await response.json().catch(() => null)) as {
-        image?: { zuid: string; url: string }
-        replaced?: boolean
-        error?: { message?: string }
-      } | null
-      if (!response.ok || !body?.image) setProblem(body?.error?.message ?? 'The image could not be uploaded.')
-      else {
-        // A replaced file keeps its address, so the preview asks for the new bytes.
-        onUploaded(body.replaced ? { ...body.image, url: `${body.image.url}?v=${Date.now()}` } : body.image)
-        setReplacedNote(Boolean(body.replaced))
-      }
-    } catch {
-      setProblem('The image could not be uploaded. Check the connection and try again.')
-    } finally {
-      setUploading(false)
-      if (input.current) input.current.value = ''
-    }
-  }
-
-  return (
-    <Field id="slide-image" label="Image" required error={problem ?? error}>
-      <div className={styles.imageField}>
-        <Note tone="warning">
-          Optimize images for the web before uploading. The limit is {MAX_LABEL} per image (JPEG, PNG or WebP); larger
-          files are refused.
-        </Note>
-        <div className={styles.imageRow}>
-          <div className={styles.preview}>
-            {imageUrl ? <img src={imageUrl} alt="Slide image preview" /> : <IconImage size={24} />}
-          </div>
-          <div className={styles.imageActions}>
-            <input
-              ref={input}
-              id="slide-image"
-              className={selectionControlsStyles.visuallyHidden}
-              aria-describedby={problem || error ? 'slide-image-error' : undefined}
-              type="file"
-              accept={Object.keys(SLIDE_IMAGE_TYPES).join(',')}
-              disabled={uploading}
-              onChange={event => {
-                const file = event.target.files?.[0]
-                if (file) void upload(file)
-              }}
-            />
-            {replacedNote && (
-              <p className={styles.meta} role="status">
-                Replaced the existing image in Zesty Media; no extra file was added.
-              </p>
-            )}
-            <Button variant="secondary" size="s" loading={uploading} onClick={() => input.current?.click()}>
-              {uploading ? 'Uploading…' : imageUrl ? 'Replace image' : 'Upload image'}
-            </Button>
-          </div>
-        </div>
-      </div>
-    </Field>
   )
 }

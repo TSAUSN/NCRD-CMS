@@ -844,6 +844,10 @@
     {
       "name": "0214_theater_image_managers.sql",
       "checksum": "b123d3e709c4aafd"
+    },
+    {
+      "name": "0215_national_newsroom_editors.sql",
+      "checksum": "3a4c82680f6a0da9"
     }
   ]
 }

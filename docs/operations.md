@@ -238,6 +238,9 @@ provider. See [environment prerequisites](handbook/hosting/environments.md) and
    upload to Zesty Media. Optional `ZESTY_PREPROD_URL` is the preprod link shown
    in the editor; it may carry the preview password (`?zpw=…`), so keep it in
    Secret Manager. Without it the link opens preprod's password prompt.
+   **National Newsroom (optional, admin only).** Uses the same settings; the
+   token's role must also be able to create, edit, publish and delete Stories
+   Entries items. Deploying it needs the migrate job for 0215 first.
 6. **Continuous worker, monitoring and scheduling.** The finite drain defers
    section thumbnails to the browser-capable `worker` role. Supply that worker
    on a suitable separate host for the complete section-library experience.

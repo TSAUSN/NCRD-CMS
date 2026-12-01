@@ -19,6 +19,23 @@ describe('the sidebar’s destinations', () => {
       '/activity',
       '/tools/current-disasters',
       '/tools/theater-images',
+      '/tools/national-newsroom',
+    ])
+  })
+
+  it('offers National Newsroom only to super admins and National Newsroom Editors, alone when that is their only access', () => {
+    const editor = { isSuperAdmin: false, memberships: new Map([['abc', 'site_admin']]) }
+    expect(navigationFor(undefined, editor)[0]!.items.map(item => item.href)).not.toContain('/tools/national-newsroom')
+    const newsroom = {
+      isSuperAdmin: false,
+      memberships: new Map<string, string>(),
+      tools: new Set(['national_newsroom']),
+    }
+    expect(navigationFor(undefined, newsroom)).toEqual([
+      {
+        label: 'CMS',
+        items: [{ href: '/tools/national-newsroom', label: 'National Newsroom', icon: 'newsroom', match: 'prefix' }],
+      },
     ])
   })
 
@@ -163,6 +180,7 @@ describe('the sidebar’s destinations', () => {
         'activity',
         'disasters',
         'theaterImages',
+        'newsroom',
       ]),
     )
   })

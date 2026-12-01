@@ -54,6 +54,7 @@ const NAV_ICON = {
   activity: IconClock,
   disasters: IconAlert,
   theaterImages: IconImage,
+  newsroom: IconPage,
 } as const
 function NavIcon({ name }: { name: NavIconName }) {
   const Glyph = NAV_ICON[name]

@@ -2062,7 +2062,7 @@ CREATE TABLE public.tool_grants (
     user_id uuid NOT NULL,
     tool text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT tool_grants_tool_check CHECK ((tool = ANY (ARRAY['current_disasters'::text, 'theater_images'::text])))
+    CONSTRAINT tool_grants_tool_check CHECK ((tool = ANY (ARRAY['current_disasters'::text, 'theater_images'::text, 'national_newsroom'::text])))
 );
 
 

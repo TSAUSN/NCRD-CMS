@@ -1,8 +1,8 @@
 // The tool roles a Super admin can grant in People & access. Each is a
-// tool_grants value (migrations 0213 and 0214), not a site role. The database
+// tool_grants value (migrations 0213, 0214 and 0215), not a site role. The database
 // re-checks every grant with app.can_use_tool.
 
-export type ToolId = 'current_disasters' | 'theater_images'
+export type ToolId = 'current_disasters' | 'theater_images' | 'national_newsroom'
 
 export type ToolRole = {
   tool: ToolId
@@ -29,6 +29,13 @@ export const TOOL_ROLES: readonly ToolRole[] = [
     href: '/tools/theater-images',
     description:
       'Adds national hero slides on salvationarmyusa.org as drafts for the preprod site, and deletes its own unpublished ones. Cannot publish.',
+  },
+  {
+    tool: 'national_newsroom',
+    role: 'National Newsroom Editor',
+    label: 'National Newsroom',
+    href: '/tools/national-newsroom',
+    description: 'Creates, edits, publishes and deletes the national stories on salvationarmyusa.org.',
   },
 ]
 

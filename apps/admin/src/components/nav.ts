@@ -30,6 +30,7 @@ export type NavIconName =
   | 'activity'
   | 'disasters'
   | 'theaterImages'
+  | 'newsroom'
 
 export type NavItem = {
   href: string
@@ -75,6 +76,7 @@ export function navigationFor(
         { href: '/activity', label: 'Activity', icon: 'activity', match: 'prefix' },
         { href: '/tools/current-disasters', label: 'Current Disasters', icon: 'disasters', match: 'prefix' },
         { href: '/tools/theater-images', label: 'Theater Images', icon: 'theaterImages', match: 'prefix' },
+        { href: '/tools/national-newsroom', label: 'National Newsroom', icon: 'newsroom', match: 'prefix' },
       ],
     },
   ]

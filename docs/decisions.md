@@ -4074,3 +4074,35 @@ image or one on a live slide, a new file is uploaded as before, so overwriting
 can never change another slide or the live site. Files referenced outside Hero
 Sliders are not scanned; the CMS's uploads are only placed on its own slides.
 The editor's preview adds a cache-busting query because the address is unchanged.
+
+### 2026-12-01 — National Newsroom Editor tool grant
+
+At Jon's request, a National Newsroom Editor may use **National Newsroom**, which
+lists every Zesty "Stories Entries" item (`6-80c7e29486-k0pq6s`) marked Display
+on National and edits all of its story fields: title, image, page layout, story
+date, Display on National (new stories start Yes), author, body, donation link,
+primary and secondary CTA, external URL, meta title and meta description. The
+meta image always follows the story image. Migration 0215 adds
+`national_newsroom` to the tool grants.
+
+Save writes a new unpublished version (shown on preprod); **Publish** makes the
+latest version live after a confirmation; **Delete** removes any national story,
+live or not, only after the person types DELETE (checked again on the server).
+Every write re-reads the story and refuses one changed since the editor opened
+it or no longer national. New stories sit under `/stories/` with an address made
+from the title (with -2, -3… when taken); the address follows the title until
+the story is first published and is then kept so links keep working. Advanced
+settings keep Zesty's defaults and fields this tool does not show are written
+back unchanged.
+
+Bodies made only of the shared renderer's rich text language open in the
+existing Tiptap `RichTextField`, and the server sanitizes them with
+`sanitizeRichText` again. Bodies with embeds, images, styles or custom markup
+(114 of 253 on December 1) open as HTML so nothing is lost; saving an edited
+HTML body refuses scripts, event handlers, object/embed/form/meta/link/base tags,
+script and data addresses and non-https frames. The person may switch such a
+body to the rich text editor, which removes that formatting after a warning.
+The list of national stories reads all 56 pages and is cached for five minutes
+(Refresh reads again); writes clear the cache. Story images upload through the
+same 1 MB, JPEG/PNG/WebP checks as hero slides, now shared in
+`image-upload-route.ts`. Deploying needs the migrate job first.
