@@ -4131,3 +4131,7 @@ subheadings, and 0.5–3% of the body). Tips are advice only and never block a
 save or publish. The keyphrase is remembered in that browser and is not saved to
 Zesty, which has no field for it.
 
+Meta descriptions are capped at 160 characters, salvationarmyusa.org's limit:
+the field shows a live count and stops typing at 160, and the save refuses a
+longer one (an older story over the limit must be shortened before it saves).
+

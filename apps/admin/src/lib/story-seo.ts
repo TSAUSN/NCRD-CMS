@@ -1,7 +1,7 @@
 // SEO and readability tips for a national story, worked out in the browser as
 // the editor types. Advice only: nothing here blocks a save or a publish.
 
-import { bodyText, storySlug, suggestedDescription } from './national-stories.ts'
+import { bodyText, META_DESCRIPTION_MAX, storySlug, suggestedDescription } from './national-stories.ts'
 
 export type SeoStatus = 'good' | 'improve' | 'problem'
 export type SeoGroup = 'basics' | 'keyphrase' | 'readability'
@@ -30,7 +30,7 @@ export type SeoReport = {
 
 export const SEO_LIMITS = {
   title: { min: 30, max: 60, cut: 70 },
-  description: { min: 120, max: 160 },
+  description: { min: 120, max: META_DESCRIPTION_MAX },
   words: { good: 300, least: 150 },
   sentenceWords: 20,
   paragraphWords: 150,
@@ -152,8 +152,8 @@ export function analyzeStory(input: SeoInput): SeoReport {
     add(
       'description',
       'basics',
-      'improve',
-      `The meta description is ${description.length} characters; Google shows about ${D.max}. Put the key point first.`,
+      'problem',
+      `The meta description is ${description.length} characters; the limit is ${D.max}. Shorten it before saving.`,
     )
   else add('description', 'basics', 'good', `The meta description is a good length (${description.length} characters).`)
 

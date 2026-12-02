@@ -50,8 +50,18 @@ export function blankStory(today: string): StoryFields {
   }
 }
 
+/** salvationarmyusa.org's limit for meta descriptions; longer ones are cut off in search results. */
+export const META_DESCRIPTION_MAX = 160
+
 const FILE_ZUID = /^3-[a-z0-9]+-[a-z0-9]+$/
-const LIMITS = { title: 300, author: 200, ctaName: 60, link: 2000, metaTitle: 300, metaDescription: 500 } as const
+const LIMITS = {
+  title: 300,
+  author: 200,
+  ctaName: 60,
+  link: 2000,
+  metaTitle: 300,
+  metaDescription: META_DESCRIPTION_MAX,
+} as const
 
 function httpsLink(value: string): boolean {
   try {
@@ -105,7 +115,7 @@ export function validateStory(fields: StoryFields, body: string | null, bodyMode
   if (fields.metaDescription.length > LIMITS.metaDescription)
     problems.push({
       field: 'metaDescription',
-      message: `Keep the meta description under ${LIMITS.metaDescription} characters.`,
+      message: `Shorten the meta description to ${LIMITS.metaDescription} characters (it has ${fields.metaDescription.length}).`,
     })
   if (body !== null) {
     if (body.length > 200_000) problems.push({ field: 'body', message: 'The body is too long to save.' })

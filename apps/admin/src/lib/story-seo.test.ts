@@ -32,7 +32,8 @@ describe('SEO tips', () => {
       'improve',
     )
     expect(status({ metaDescription: '' }, 'description')).toBe('problem')
-    expect(status({ metaDescription: 'x'.repeat(200) }, 'description')).toBe('improve')
+    expect(status({ metaDescription: 'x'.repeat(161) }, 'description')).toBe('problem')
+    expect(status({ metaDescription: 'x'.repeat(160) }, 'description')).toBe('good')
   })
 
   it('checks the keyphrase in the title, description, opening, address, headings and body', () => {

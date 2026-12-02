@@ -33,6 +33,14 @@ describe('story rules', () => {
     expect(fields).toEqual(['donationLink', 'externalUrl', 'primaryLink'])
   })
 
+  it('caps the meta description at 160 characters', () => {
+    expect(validateStory({ ...story, metaDescription: 'x'.repeat(160) }, null, 'rich')).toEqual([])
+    expect(validateStory({ ...story, metaDescription: 'x'.repeat(161) }, null, 'rich')).toEqual([
+      { field: 'metaDescription', message: 'Shorten the meta description to 160 characters (it has 161).' },
+    ])
+    expect(suggestedDescription(`<p>${'word '.repeat(60)}</p>`).length).toBeLessThanOrEqual(160)
+  })
+
   it('starts new stories as national with the default layout', () => {
     expect(blankStory('2026-12-01')).toMatchObject({
       displayOnNational: true,

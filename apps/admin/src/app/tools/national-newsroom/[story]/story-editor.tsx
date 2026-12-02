@@ -7,6 +7,7 @@ import { Badge, Button, Card, CardContent, Field, Note } from '../../../../compo
 import { IconExternal, IconTrash } from '../../../../components/icons.tsx'
 import { ConfirmDialog } from '../../../../components/confirm.tsx'
 import {
+  META_DESCRIPTION_MAX,
   PAGE_LAYOUTS,
   storySlug,
   suggestedDescription,
@@ -362,9 +363,20 @@ export function StoryEditor({ record, blank, imageUrl: initialImageUrl, liveUrl,
                   onChange={event => set({ metaTitle: event.target.value })}
                 />
               </Field>
-              <Field id="story-metaDescription" label="Meta description" error={error('metaDescription')}>
+              <Field
+                id="story-metaDescription"
+                label="Meta description"
+                counter={`${fields.metaDescription.length} of ${META_DESCRIPTION_MAX}`}
+                error={
+                  error('metaDescription') ??
+                  (fields.metaDescription.length > META_DESCRIPTION_MAX
+                    ? `Shorten this to ${META_DESCRIPTION_MAX} characters before saving.`
+                    : undefined)
+                }
+              >
                 <textarea
                   rows={3}
+                  maxLength={META_DESCRIPTION_MAX}
                   value={fields.metaDescription}
                   onChange={event => set({ metaDescription: event.target.value })}
                 />
