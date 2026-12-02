@@ -1,0 +1,208 @@
+.section {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.heading {
+  margin: 0;
+  font-size: var(--text-section);
+  line-height: var(--line-section);
+}
+.subheading.subheading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+.meta {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+  line-height: var(--line-meta);
+}
+.picker {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-2);
+}
+.customRange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.dateLabel {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.kpi {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: var(--line-thin) solid var(--border);
+  border-radius: var(--radius-card);
+}
+.kpi dt {
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+}
+.kpi dd {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+.value {
+  color: var(--text);
+  font-size: var(--text-number);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.change {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+}
+.chart {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+}
+.chartTitle {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+.readout {
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-regular);
+  font-variant-numeric: tabular-nums;
+}
+.plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  height: var(--size-160);
+}
+.yAxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bars {
+  position: relative;
+  min-width: 0;
+  border-bottom: var(--line-thin) solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+.bars:focus-within {
+  outline: var(--line-focus) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+.bars svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.grid {
+  stroke: var(--border);
+  stroke-width: var(--line-thin);
+}
+.bar {
+  fill: var(--primary);
+}
+.bar[data-active] {
+  fill: var(--brand-strong);
+}
+.hit {
+  fill: transparent;
+}
+.tooltip {
+  position: absolute;
+  top: 0;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-thin) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  color: var(--text);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.tooltip span {
+  color: var(--text-muted);
+}
+.tooltip .tooltipValue {
+  color: var(--text);
+}
+.xAxis {
+  display: flex;
+  justify-content: space-between;
+  padding-left: var(--space-7);
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+}
+.tableScroll {
+  max-height: var(--size-360);
+  overflow: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-meta);
+}
+.table th,
+.table td {
+  padding: var(--space-2);
+  border-bottom: var(--line-thin) solid var(--border);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.table th {
+  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+}
+.table .number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1023px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .picker {
+    justify-items: start;
+  }
+}

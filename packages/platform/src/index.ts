@@ -14,6 +14,7 @@ export * from './domains.ts'
 export * from './monitoring.ts'
 export * from './site-assets.ts'
 export * from './firebase-hosting.ts'
+export { createMetadataAccessTokenProvider, type GoogleAccessToken } from './google-access.ts'
 
 export * from './site-files.ts'
 

@@ -2,7 +2,13 @@ export type GoogleAccessToken = () => Promise<string>
 
 /** Cloud Run's attached identity supplies short-lived tokens. No service-account
  * keys or database-bypass credentials are installed in the web applications. */
-export function createMetadataAccessTokenProvider(fetcher: typeof fetch = fetch, now = Date.now): GoogleAccessToken {
+export function createMetadataAccessTokenProvider(
+  fetcher: typeof fetch = fetch,
+  now = Date.now,
+  /** OAuth scopes beyond Cloud Run's default cloud-platform scope, such as Analytics read-only. */
+  scopes: readonly string[] = [],
+): GoogleAccessToken {
+  const query = scopes.length ? `?scopes=${encodeURIComponent(scopes.join(','))}` : ''
   let cached: { token: string; until: number } | null = null
   let pending: Promise<string> | null = null
   return async () => {
@@ -12,7 +18,7 @@ export function createMetadataAccessTokenProvider(fetcher: typeof fetch = fetch,
       let response: Response
       try {
         response = await fetcher(
-          'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token',
+          `http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token${query}`,
           {
             headers: { 'Metadata-Flavor': 'Google' },
             redirect: 'error',

@@ -19,6 +19,7 @@ import {
 import type { StoryRecord } from '../../../../lib/zesty-stories.ts'
 import { ZestyImageField } from '../../zesty-image-field.tsx'
 import { deleteNationalStory, publishNationalStory, saveNationalStory } from '../actions.ts'
+import { SeoPanel } from './seo-panel.tsx'
 import styles from '../newsroom.module.css'
 
 const RichTextField = dynamic(
@@ -388,6 +389,18 @@ export function StoryEditor({ record, blank, imageUrl: initialImageUrl, liveUrl,
             </div>
           </CardContent>
         </Card>
+
+        <SeoPanel
+          storyKey={record?.zuid ?? 'new'}
+          title={fields.title}
+          metaTitle={fields.metaTitle}
+          metaDescription={fields.metaDescription}
+          slug={address.replace(/^\/stories\/|\/$/g, '')}
+          addressLocked={!followsTitle}
+          body={body}
+          hasImage={Boolean(fields.image)}
+          noImageLayout={fields.pageLayout === 'No Image'}
+        />
       </form>
 
       {confirmRich && (

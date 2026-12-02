@@ -4106,3 +4106,28 @@ The list of national stories reads all 56 pages and is cached for five minutes
 (Refresh reads again); writes clear the cache. Story images upload through the
 same 1 MB, JPEG/PNG/WebP checks as hero slides, now shared in
 `image-upload-route.ts`. Deploying needs the migrate job first.
+
+### 2026-12-02 — National Newsroom analytics and SEO tips
+
+At Jon's request the National Newsroom shows **Story performance** from GA4 for a
+chosen range (7, 28 or 90 days, 12 months, or typed dates, kept in the address):
+views, visitors, average engagement time per visitor and engagement rate, each
+against the same number of days before; views per day (per week past 92 days)
+with a table view; and the ten most viewed national stories. Figures are
+filtered to the national story paths (with and without the trailing slash) and,
+when `GA4_HOSTNAMES` is set, those hosts. One `batchRunReports` call per range is
+cached for 15 minutes. The admin signs in with its Cloud Run identity, asking
+the metadata server for the `analytics.readonly` scope, so no service-account
+key exists; the client may only POST to the configured property's report
+endpoint. Presets end yesterday, as GA4's own reports do. The panel streams in
+after the story list, so a slow or missing GA4 never blocks editing.
+
+The story editor has **SEO tips**: a Google result preview and advice on title
+and meta description length, body length, image, subheadings, an H1 in the body,
+internal and http links, image alt text, Flesch reading ease, long sentences and
+paragraphs, passive voice, and an optional focus keyphrase (in the title,
+description, first paragraph, address while it still follows the title,
+subheadings, and 0.5–3% of the body). Tips are advice only and never block a
+save or publish. The keyphrase is remembered in that browser and is not saved to
+Zesty, which has no field for it.
+

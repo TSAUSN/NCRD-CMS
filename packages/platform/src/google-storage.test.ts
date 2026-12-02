@@ -71,3 +71,15 @@ it('shares metadata token refresh across callers, refreshes early, and retries f
   await expect(token()).rejects.toThrow('identity is unavailable')
   await expect(token()).resolves.toBe('second')
 })
+
+it('asks the metadata server for extra scopes only when a caller names them', async () => {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockImplementation(async () => Response.json({ access_token: 'scoped', expires_in: 3600, token_type: 'Bearer' }))
+  await createMetadataAccessTokenProvider(fetcher)()
+  await createMetadataAccessTokenProvider(fetcher, Date.now, ['https://www.googleapis.com/auth/analytics.readonly'])()
+  expect(fetcher.mock.calls.map(([url]) => String(url))).toEqual([
+    'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token',
+    'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token?scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fanalytics.readonly',
+  ])
+})

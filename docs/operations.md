@@ -241,6 +241,13 @@ provider. See [environment prerequisites](handbook/hosting/environments.md) and
    **National Newsroom (optional, admin only).** Uses the same settings; the
    token's role must also be able to create, edit, publish and delete Stories
    Entries items. Deploying it needs the migrate job for 0215 first.
+   **National Newsroom analytics (optional).** Turn on the Google Analytics
+   Data API in the project, add the admin service account as a **Viewer** in
+   GA4 (Admin → Property access management), and set `GA4_PROPERTY_ID` (the
+   numeric property ID). The admin asks Cloud Run's metadata server for an
+   `analytics.readonly` token; there is no key file. Optional `GA4_HOSTNAMES`
+   limits figures to the listed hosts. Without them the panel says what is
+   missing; analytics never loads outside Cloud Run.
 6. **Continuous worker, monitoring and scheduling.** The finite drain defers
    section thumbnails to the browser-capable `worker` role. Supply that worker
    on a suitable separate host for the complete section-library experience.
