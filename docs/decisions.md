@@ -4135,3 +4135,28 @@ Meta descriptions are capped at 160 characters, salvationarmyusa.org's limit:
 the field shows a live count and stops typing at 160, and the save refuses a
 longer one (an older story over the limit must be shortened before it saves).
 
+### 2026-12-02 — National story bodies open in a visual editor with Bootstrap layouts, images and video
+
+At Jon's request every national story body now opens in a visual editor by
+default, with a **Code** view for the HTML. Before, 114 of 253 bodies opened as
+raw HTML, almost all because of Word/Office paste leftovers. The newsroom has its
+own Tiptap schema (not the page editor's closed rich text language, which stays
+unchanged): it keeps classes, inline styles and IDs on blocks; keeps `div`,
+`section`, `footer` and similar layout elements; keeps images (with their Zesty
+`data-id`) and iframes; and keeps anything it cannot show (`details`, tables,
+`style` blocks) whole as a custom HTML card. Office classes (`NormalTextRun`,
+`SCXW…`, `Mso…`), `mso-` style declarations and bare wrapper divs and spans are
+dropped. A round trip of all 253 national bodies on December 2 kept every
+word, image, video, heading and site class; the only changes were an empty
+link, a class on a line break and merged duplicate adjacent links. Opening a
+story never changes it; only an edit re-writes the body.
+
+Writers can add Bootstrap 5 column layouts (`row` with `col-md-*`, stacking on
+phones), images uploaded to Zesty through the same 1 MB route (`img-fluid
+rounded`, alt text required) and full-width YouTube videos
+(`ratio ratio-16x9` around a `youtube.com/embed` iframe). The admin shows videos
+and custom HTML as cards and never loads them. Because bodies are free HTML on
+salvationarmyusa.org, the server no longer reduces them with `sanitizeRichText`;
+every body, from either view, is checked by `unsafeHtml`, which now also refuses
+`srcdoc`.
+

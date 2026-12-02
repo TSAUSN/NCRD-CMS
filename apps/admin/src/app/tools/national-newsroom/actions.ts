@@ -1,12 +1,10 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { sanitizeRichText } from '@cms/renderer/richtext'
 import { newsroomUser } from '../../../lib/national-newsroom-access.ts'
 import {
   PAGE_LAYOUTS,
   validateStory,
-  type BodyMode,
   type PageLayout,
   type StoryFields,
   type StoryProblem,
@@ -75,25 +73,21 @@ export async function saveNationalStory(input: {
   version: unknown
   fields: unknown
   body: unknown
-  bodyMode: unknown
 }): Promise<StoryResult> {
   const person = await newsroomUser()
   if (!person) return DENIED
   const fields = readFields(input.fields)
-  const bodyMode: BodyMode | null = input.bodyMode === 'rich' || input.bodyMode === 'html' ? input.bodyMode : null
-  const typed = input.body === null ? null : text(input.body, 200_000)
-  // The rich text editor's language is the shared renderer's allowlist; the server enforces it again.
-  const body = typed !== null && bodyMode === 'rich' ? sanitizeRichText(typed) : typed
+  // Story bodies are free HTML on salvationarmyusa.org; validateStory refuses unsafe markup.
+  const body = input.body === null ? null : text(input.body, 200_000)
   const isNew = input.zuid === null
   if (
     !fields ||
-    !bodyMode ||
     (input.body !== null && body === null) ||
     (!isNew && (typeof input.zuid !== 'string' || !ITEM.test(input.zuid))) ||
     (!isNew && (typeof input.version !== 'number' || !Number.isInteger(input.version)))
   )
     return { ok: false, message: 'The story could not be read. Reload the page and try again.' }
-  const problems = validateStory(fields, body, bodyMode)
+  const problems = validateStory(fields, body)
   if (problems.length) return { ok: false, message: 'Fix the highlighted fields before saving.', problems }
   const settings = zestyConfig()
   if (!settings.ok) return { ok: false, message: 'The Zesty connection is not set up on this server.' }

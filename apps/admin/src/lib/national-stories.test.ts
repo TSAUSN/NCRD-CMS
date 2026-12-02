@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   blankStory,
-  bodyModeFor,
   storySlug,
   suggestedDescription,
   uniqueSlug,
@@ -13,29 +12,28 @@ const story = { ...blankStory('2026-12-01'), title: 'Sample story (sample)', ima
 
 describe('story rules', () => {
   it('accepts a titled, dated story with an image', () => {
-    expect(validateStory(story, null, 'rich')).toEqual([])
+    expect(validateStory(story, null)).toEqual([])
   })
 
   it('needs a title, a real date, and an image unless the layout has none', () => {
-    const fields = validateStory({ ...story, title: '', storyDate: '2026-02-30', image: null }, null, 'rich').map(
+    const fields = validateStory({ ...story, title: '', storyDate: '2026-02-30', image: null }, null).map(
       problem => problem.field,
     )
     expect(fields).toEqual(['title', 'storyDate', 'image'])
-    expect(validateStory({ ...story, image: null, pageLayout: 'No Image' }, null, 'rich')).toEqual([])
+    expect(validateStory({ ...story, image: null, pageLayout: 'No Image' }, null)).toEqual([])
   })
 
   it('requires https links and complete buttons', () => {
     const fields = validateStory(
       { ...story, donationLink: 'http://give.example.test', externalUrl: 'javascript:alert(1)', primaryName: 'Give' },
       null,
-      'rich',
     ).map(problem => problem.field)
     expect(fields).toEqual(['donationLink', 'externalUrl', 'primaryLink'])
   })
 
   it('caps the meta description at 160 characters', () => {
-    expect(validateStory({ ...story, metaDescription: 'x'.repeat(160) }, null, 'rich')).toEqual([])
-    expect(validateStory({ ...story, metaDescription: 'x'.repeat(161) }, null, 'rich')).toEqual([
+    expect(validateStory({ ...story, metaDescription: 'x'.repeat(160) }, null)).toEqual([])
+    expect(validateStory({ ...story, metaDescription: 'x'.repeat(161) }, null)).toEqual([
       { field: 'metaDescription', message: 'Shorten the meta description to 160 characters (it has 161).' },
     ])
     expect(suggestedDescription(`<p>${'word '.repeat(60)}</p>`).length).toBeLessThanOrEqual(160)
@@ -51,25 +49,6 @@ describe('story rules', () => {
 })
 
 describe('the body', () => {
-  it('opens simple formatting in the rich text editor', () => {
-    expect(bodyModeFor('<p>One <strong>bold</strong> <a href="https://x.test" target="_blank">link</a></p>')).toBe(
-      'rich',
-    )
-    expect(bodyModeFor('<p><span>Plain span</span></p><ul><li>Item</li></ul><h2>Heading</h2>')).toBe('rich')
-  })
-
-  it('opens embeds, images, styles and custom blocks as HTML so nothing is lost', () => {
-    for (const html of [
-      '<p>Text</p><iframe src="https://www.youtube.com/embed/x"></iframe>',
-      '<p><img src="https://8hxvw8tw.media.zestyio.com/a.jpg"></p>',
-      '<p style="text-align:center">Centered</p>',
-      '<div class="callout"><p>Box</p></div>',
-      '<p><span class="x">Styled</span></p>',
-      '<style>.x{}</style><p>Text</p>',
-    ])
-      expect(bodyModeFor(html)).toBe('html')
-  })
-
   it('refuses scripts, handlers and script addresses in HTML, but keeps https embeds', () => {
     expect(unsafeHtml('<p>Hi</p><iframe src="https://www.youtube.com/embed/x" allowfullscreen></iframe>')).toBeNull()
     expect(unsafeHtml('<div style="color:red"><img src="https://x.test/a.png" alt=""></div>')).toBeNull()
@@ -83,6 +62,7 @@ describe('the body', () => {
       '<iframe src="http://insecure.test"></iframe>',
       '<iframe src="data:text/html,<script>x</script>"></iframe>',
       '<object data="x"></object>',
+      '<iframe srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"></iframe>',
     ])
       expect(unsafeHtml(html)).not.toBeNull()
   })

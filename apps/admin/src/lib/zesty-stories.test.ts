@@ -165,10 +165,10 @@ describe('saving', () => {
 })
 
 describe('status, publishing and deleting', () => {
-  it('reports the live version and the body’s editing mode', async () => {
+  it('reports the live version and the body', async () => {
     const fetcher = zesty({ published: [{ version: 2, _active: true, unpublishAt: null }] })
     const story = await readStory(config, STORY, fetcher as unknown as typeof fetch)
-    expect(story).toMatchObject({ version: 3, liveVersion: 2, everPublished: true, bodyMode: 'rich' })
+    expect(story).toMatchObject({ version: 3, liveVersion: 2, everPublished: true, body: '<p>Hi</p>' })
   })
 
   it('publishes the version the editor opened, and refuses a newer one', async () => {

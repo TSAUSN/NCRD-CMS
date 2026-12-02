@@ -8,15 +8,7 @@
 // /stories/ parent with an address made from the title; advanced settings keep
 // Zesty's defaults.
 import 'server-only'
-import {
-  bodyModeFor,
-  PAGE_LAYOUTS,
-  storySlug,
-  uniqueSlug,
-  type BodyMode,
-  type PageLayout,
-  type StoryFields,
-} from './national-stories.ts'
+import { PAGE_LAYOUTS, storySlug, uniqueSlug, type PageLayout, type StoryFields } from './national-stories.ts'
 import { ZestyError, type ZestyConfig } from './zesty-disasters.ts'
 
 /** "Stories Entries" on salvationarmyusa.org. */
@@ -45,7 +37,6 @@ export type StoryRecord = {
   path: string | null
   fields: StoryFields
   body: string
-  bodyMode: BodyMode
   /** The version live on the site, or null when the story is not published. */
   liveVersion: number | null
   everPublished: boolean
@@ -298,7 +289,6 @@ export async function readStory(config: ZestyConfig, zuid: string, fetcher: Fetc
     path: str(item.web['path']) || null,
     fields: fieldsFrom(item),
     body,
-    bodyMode: bodyModeFor(body),
     ...status,
   }
 }

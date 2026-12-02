@@ -2,7 +2,6 @@
 import { useState, useTransition } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import { sanitizeRichText } from '@cms/renderer/richtext'
 import { Badge, Button, Card, CardContent, Field, Note } from '../../../../components/ui/index.ts'
 import { IconExternal, IconTrash } from '../../../../components/icons.tsx'
 import { ConfirmDialog } from '../../../../components/confirm.tsx'
@@ -23,10 +22,10 @@ import { deleteNationalStory, publishNationalStory, saveNationalStory } from '..
 import { SeoPanel } from './seo-panel.tsx'
 import styles from '../newsroom.module.css'
 
-const RichTextField = dynamic(
-  () => import('../../../pages/[pageId]/rich-text-field.tsx').then(module => module.RichTextField),
-  { ssr: false, loading: () => <div className="rich-editor-loading">Loading formatting tools…</div> },
-)
+const StoryBodyEditor = dynamic(() => import('./body/story-body-editor.tsx').then(module => module.StoryBodyEditor), {
+  ssr: false,
+  loading: () => <div className="rich-editor-loading">Loading the editor…</div>,
+})
 
 type Props = {
   record: StoryRecord | null
@@ -52,8 +51,6 @@ export function StoryEditor({ record, blank, imageUrl: initialImageUrl, liveUrl,
   const [fields, setFields] = useState<StoryFields>(initial)
   const [body, setBody] = useState(record?.body ?? '')
   const [bodyDirty, setBodyDirty] = useState(false)
-  const [bodyMode, setBodyMode] = useState(record?.bodyMode ?? 'rich')
-  const [confirmRich, setConfirmRich] = useState(false)
   const [imageUrl, setImageUrl] = useState(initialImageUrl)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [serverProblems, setServerProblems] = useState<StoryProblem[]>([])
@@ -66,7 +63,7 @@ export function StoryEditor({ record, blank, imageUrl: initialImageUrl, liveUrl,
 
   const dirty = bodyDirty || JSON.stringify(fields) !== JSON.stringify(initial)
   const problems = showProblems
-    ? [...validateStory(fields, bodyDirty ? body : null, bodyMode), ...serverProblems]
+    ? [...validateStory(fields, bodyDirty ? body : null), ...serverProblems]
     : serverProblems
   const error = (field: StoryField) => problems.find(problem => problem.field === field)?.message
   const set = (change: Partial<StoryFields>) => {
@@ -89,7 +86,7 @@ export function StoryEditor({ record, blank, imageUrl: initialImageUrl, liveUrl,
 
   function save() {
     setShowProblems(true)
-    if (validateStory(fields, bodyDirty ? body : null, bodyMode).length) {
+    if (validateStory(fields, bodyDirty ? body : null).length) {
       setOutcome({ ok: false, message: 'Fix the highlighted fields before saving.' })
       return
     }
@@ -100,7 +97,6 @@ export function StoryEditor({ record, blank, imageUrl: initialImageUrl, liveUrl,
           version: record?.version ?? null,
           fields,
           body: bodyDirty || !record ? body : null,
-          bodyMode,
         })
         setOutcome({ ok: result.ok, message: result.message })
         setServerProblems(result.ok ? [] : (result.problems ?? []))
@@ -282,44 +278,16 @@ export function StoryEditor({ record, blank, imageUrl: initialImageUrl, liveUrl,
               <h2 className={styles.sectionHeading} id="story-body-label">
                 Body
               </h2>
-              {bodyMode === 'rich' ? (
-                <RichTextField
-                  id="story-body"
-                  labelId="story-body-label"
-                  value={body}
-                  sourceMode={false}
-                  onChange={next => {
-                    setOutcome(null)
-                    setBody(next)
-                    setBodyDirty(true)
-                  }}
-                />
-              ) : (
-                <>
-                  <Note tone="info">
-                    This body has embeds or custom formatting that the rich text editor would remove, so it opens as
-                    HTML. Edit carefully; scripts and event handlers are refused.
-                  </Note>
-                  <textarea
-                    id="story-body"
-                    aria-labelledby="story-body-label"
-                    className={'code ' + styles.html}
-                    rows={18}
-                    spellCheck={false}
-                    value={body}
-                    onChange={event => {
-                      setOutcome(null)
-                      setBody(event.target.value)
-                      setBodyDirty(true)
-                    }}
-                  />
-                  <div>
-                    <Button variant="tertiary" size="s" onClick={() => setConfirmRich(true)}>
-                      Switch to the rich text editor
-                    </Button>
-                  </div>
-                </>
-              )}
+              <StoryBodyEditor
+                id="story-body"
+                labelId="story-body-label"
+                value={body}
+                onChange={next => {
+                  setOutcome(null)
+                  setBody(next)
+                  setBodyDirty(true)
+                }}
+              />
               {error('body') && (
                 <p className={styles.error} role="alert">
                   {error('body')}
@@ -415,21 +383,6 @@ export function StoryEditor({ record, blank, imageUrl: initialImageUrl, liveUrl,
         />
       </form>
 
-      {confirmRich && (
-        <ConfirmDialog
-          title="Switch to the rich text editor?"
-          what="Embeds, images, styles and custom blocks in this body are removed; text, headings, lists, quotes and links stay."
-          reassurance="Nothing changes in Zesty until you save. Reload the page to undo the switch."
-          confirmLabel="Switch and remove formatting"
-          onConfirm={() => {
-            setBody(sanitizeRichText(body))
-            setBodyDirty(true)
-            setBodyMode('rich')
-            setConfirmRich(false)
-          }}
-          onCancel={() => setConfirmRich(false)}
-        />
-      )}
       {confirmPublish && record && (
         <ConfirmDialog
           title="Publish this story?"

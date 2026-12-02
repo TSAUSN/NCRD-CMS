@@ -28,9 +28,6 @@ export type StoryFields = {
 export type StoryField = keyof StoryFields | 'body'
 export type StoryProblem = { field: StoryField; message: string }
 
-/** How the body is edited: the rich text editor, or HTML for bodies with embeds and custom markup. */
-export type BodyMode = 'rich' | 'html'
-
 export function blankStory(today: string): StoryFields {
   return {
     title: '',
@@ -79,7 +76,7 @@ function validDate(value: string): boolean {
 }
 
 /** What must be fixed before a save. An empty list means the story may be saved. */
-export function validateStory(fields: StoryFields, body: string | null, bodyMode: BodyMode): StoryProblem[] {
+export function validateStory(fields: StoryFields, body: string | null): StoryProblem[] {
   const problems: StoryProblem[] = []
   if (!fields.title.trim()) problems.push({ field: 'title', message: 'Add a title.' })
   else if (fields.title.length > LIMITS.title)
@@ -119,7 +116,7 @@ export function validateStory(fields: StoryFields, body: string | null, bodyMode
     })
   if (body !== null) {
     if (body.length > 200_000) problems.push({ field: 'body', message: 'The body is too long to save.' })
-    else if (bodyMode === 'html') {
+    else {
       const unsafe = unsafeHtml(body)
       if (unsafe) problems.push({ field: 'body', message: unsafe })
     }
@@ -148,39 +145,18 @@ export function uniqueSlug(base: string, taken: ReadonlySet<string>): string {
   for (let n = 2; ; n += 1) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`
 }
 
-// The formatting the rich text editor can hold (the shared renderer's allowlist),
-// plus attribute-less spans that it can drop without losing anything.
-const RICH_TAGS = new Set(['p', 'br', 'strong', 'em', 'b', 'i', 'ul', 'ol', 'li', 'blockquote', 'h2', 'h3', 'h4', 'a'])
-const LINK_ATTRIBUTES = new Set(['href', 'target', 'rel', 'title'])
-
-/**
- * Whether the rich text editor can open this body without losing anything.
- * Embeds, images, styles, classes and custom blocks need the HTML view instead.
- */
-export function bodyModeFor(html: string): BodyMode {
-  for (const match of html.matchAll(/<\/?([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>/g)) {
-    const name = match[1]!.toLowerCase()
-    const attributes = [
-      ...match[2]!.replace(/"[^"]*"|'[^']*'/g, '').matchAll(/([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*(?:=|(?=\s|\/|$))/g),
-    ].map(found => found[1]!.toLowerCase())
-    if (name === 'span' && attributes.length === 0) continue
-    if (!RICH_TAGS.has(name)) return 'html'
-    if (attributes.some(attribute => !(name === 'a' && LINK_ATTRIBUTES.has(attribute)))) return 'html'
-  }
-  if (/<!--/.test(html)) return 'html'
-  return 'rich'
-}
-
 const character = (code: number) => (code <= 0x10ffff ? String.fromCodePoint(code) : '')
 
 /**
- * Why this HTML cannot be saved, or null. The HTML view keeps embeds and custom
- * markup, but never scripts, event handlers or script-like addresses.
+ * Why this body cannot be saved, or null. Bodies keep embeds, layouts and custom
+ * markup, but never scripts, event handlers, inline frame documents or
+ * script-like addresses. Both the visual editor and code view are checked here.
  */
 export function unsafeHtml(html: string): string | null {
   if (/<\s*(script|object|embed|applet|base|meta|link|form|frameset|frame)\b/i.test(html))
     return 'Remove script, object, embed, form, meta, link and base tags before saving.'
   if (/<[^>]*[\s/](on[a-z]+)\s*=/i.test(html)) return 'Remove event handler attributes (such as onclick) before saving.'
+  if (/<[^>]*[\s/]srcdoc\s*=/i.test(html)) return 'Remove srcdoc attributes from embedded frames before saving.'
   // Browsers decode character references and ignore tabs and newlines inside addresses.
   const decoded = html
     .replace(/&#x([0-9a-f]{1,6});?/gi, (_, hex: string) => character(parseInt(hex, 16)))

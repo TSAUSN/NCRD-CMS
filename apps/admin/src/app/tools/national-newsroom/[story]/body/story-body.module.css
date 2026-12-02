@@ -1,0 +1,139 @@
+/* The visual body editor. Bootstrap's grid is mirrored loosely so writers can
+   see columns side by side; the site's own Bootstrap 5 draws the real layout. */
+.content {
+  min-height: var(--size-240);
+  max-height: var(--size-900);
+  overflow-y: auto;
+}
+.content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-control);
+}
+.content :global(.row) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: var(--space-2);
+  border: var(--line-thin) dashed var(--border-strong);
+  border-radius: var(--radius-control);
+}
+.content :global(.row) > * {
+  flex: 1 1 0;
+  min-width: var(--size-160);
+  padding: var(--space-2);
+  border: var(--line-thin) dashed var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+}
+.content :global(.row) > [class~='col-md-3'],
+.content :global(.row) > [class~='col-lg-3'] {
+  flex-grow: 3;
+}
+.content :global(.row) > [class~='col-md-4'],
+.content :global(.row) > [class~='col-lg-4'] {
+  flex-grow: 4;
+}
+.content :global(.row) > [class~='col-md-6'],
+.content :global(.row) > [class~='col-lg-6'] {
+  flex-grow: 6;
+}
+.content :global(.row) > [class~='col-md-8'],
+.content :global(.row) > [class~='col-lg-8'] {
+  flex-grow: 8;
+}
+.content :global(.row) > [class~='col-md-12'],
+.content :global(.row) > [class~='col-lg-12'] {
+  flex-basis: 100%;
+}
+.content :global(.ProseMirror-selectednode) {
+  outline: var(--line-focus) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+.card {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+  padding: var(--space-3);
+  border: var(--line-thin) solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+  cursor: grab;
+  overflow-wrap: anywhere;
+}
+.cardDetail {
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+}
+.toolbarWrap {
+  display: grid;
+}
+.toolbar {
+  flex-wrap: wrap;
+}
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-bottom: var(--line-thin) solid var(--border);
+  background: var(--surface-sunken);
+}
+.panelActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.panelNote {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.layouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--size-160), 1fr));
+  gap: var(--space-2);
+}
+.layoutButton {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-thin) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-meta);
+  text-align: left;
+  cursor: pointer;
+}
+.layoutButton:hover {
+  border-color: var(--primary);
+}
+.layoutButton:focus-visible {
+  outline: var(--line-focus) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+.layoutPreview {
+  display: flex;
+  gap: var(--space-1);
+  height: var(--space-5);
+}
+.layoutPreview span {
+  flex-basis: 0;
+  border-radius: var(--radius-control);
+  background: var(--brand-tint);
+  border: var(--line-thin) solid var(--brand-line);
+}
+.problem {
+  margin: 0;
+  color: var(--danger);
+}
+.code {
+  width: 100%;
+}

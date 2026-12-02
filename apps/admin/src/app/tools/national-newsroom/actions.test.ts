@@ -31,23 +31,32 @@ it('deletes only after the person typed DELETE exactly', async () => {
   expect(stubs.remove).toHaveBeenCalledOnce()
 })
 
-it('sanitizes a rich text body on the server, whatever the browser sent', async () => {
-  await saveNationalStory({
-    zuid: STORY,
-    version: 3,
-    fields,
-    body: '<p>Hi <script>alert(1)</script><img src=x onerror=alert(1)></p>',
-    bodyMode: 'rich',
-  })
-  const sent = stubs.save.mock.calls[0]![1].body as string
-  expect(sent).not.toMatch(/script|onerror|<img/)
-  expect(sent).toContain('<p>Hi')
+it('saves Bootstrap layouts, images and YouTube videos as written', async () => {
+  const body =
+    '<div class="row"><div class="col-md-6"><p>Left</p></div><div class="col-md-6"><p><img src="https://8hxvw8tw.media.zestyio.com/a.jpg" alt="A volunteer" class="img-fluid rounded"></p></div></div>' +
+    '<div class="ratio ratio-16x9 mb-4"><iframe src="https://www.youtube.com/embed/gavg43OQ5wo" title="Story" allowfullscreen="true"></iframe></div>'
+  expect(await saveNationalStory({ zuid: STORY, version: 3, fields, body })).toMatchObject({ ok: true })
+  expect(stubs.save.mock.calls[0]![1].body).toBe(body)
+})
+
+it('refuses unsafe markup from either view, whatever the browser sent', async () => {
+  for (const body of [
+    '<p>Hi <img src=x onerror=alert(1)></p>',
+    '<iframe srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"></iframe>',
+    '<p><a href="javascript:alert(1)">x</a></p>',
+  ])
+    expect(await saveNationalStory({ zuid: STORY, version: 3, fields, body })).toMatchObject({
+      ok: false,
+      problems: [{ field: 'body' }],
+    })
+  expect(stubs.save).not.toHaveBeenCalled()
 })
 
 it('refuses an HTML body with scripts, and anyone without the role', async () => {
-  expect(
-    await saveNationalStory({ zuid: STORY, version: 3, fields, body: '<script>x</script>', bodyMode: 'html' }),
-  ).toMatchObject({ ok: false, problems: [{ field: 'body' }] })
+  expect(await saveNationalStory({ zuid: STORY, version: 3, fields, body: '<script>x</script>' })).toMatchObject({
+    ok: false,
+    problems: [{ field: 'body' }],
+  })
   stubs.user.mockResolvedValue(null)
   expect(await deleteNationalStory({ zuid: STORY, confirm: 'DELETE' })).toMatchObject({ ok: false })
   expect(stubs.save).not.toHaveBeenCalled()
