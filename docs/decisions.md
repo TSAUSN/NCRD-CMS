@@ -4187,3 +4187,12 @@ filtered totals. A link two cards share is labelled as a combined count; an
 edited or newly tagged link starts at zero and its earlier clicks stay with the
 old href. The OAuth Server-to-Server secret stays on the server; results are
 cached for 30 minutes and the editor streams them in after the cards.
+
+## 2026-12-08 — Upload Current Disasters card images to Zesty
+
+Card images are uploaded through the same 1 MB JPEG/PNG/WebP field and shared
+upload handler as National Newsroom, into the national Zesty media bin, instead of
+pasting an address. The route is limited to people with the Current Disasters
+tool. A card whose image comes from a site stylesheet class may keep it, so the
+field is optional there. The click counts sit in a bordered table with a bold
+header row.

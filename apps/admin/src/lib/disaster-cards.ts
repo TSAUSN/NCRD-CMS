@@ -431,7 +431,7 @@ export function validateCards(edits: CardEdit[]): CardProblem[] {
     else if (edit.description.length > 2000) problem('description', 'Keep the description under 2,000 characters.')
     if (edit.imageUrl !== null && !HTTPS.test(edit.imageUrl))
       problem('imageUrl', 'Use an image address that starts with https://.')
-    else if (edit.imageUrl === null && edit.key.startsWith('new-')) problem('imageUrl', 'Add an image address.')
+    else if (edit.imageUrl === null && edit.key.startsWith('new-')) problem('imageUrl', 'Upload an image.')
     for (const field of ['learnMore', 'donate'] as const) {
       const value = edit[field]
       if (!value) continue

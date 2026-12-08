@@ -16,6 +16,7 @@ import {
 } from '../../../lib/disaster-cards.ts'
 import type { ClicksResult } from '../../../lib/cja-clicks.ts'
 import { pushCurrentDisasters } from './actions.ts'
+import { ZestyImageField } from '../zesty-image-field.tsx'
 import { ClicksLoading, ClicksSummary, LinkClicks } from './card-clicks.tsx'
 import styles from './disaster-editor.module.css'
 
@@ -395,24 +396,20 @@ function CardForm({
       <Field id={id('description')} label="Description" required error={error('description')}>
         <textarea rows={5} value={edit.description} onChange={event => onChange({ description: event.target.value })} />
       </Field>
-      <Field
+      <ZestyImageField
         id={id('image')}
-        label="Image address"
-        error={error('imageUrl')}
+        endpoint="/api/tools/current-disasters/images"
+        previewLabel="Card image preview"
+        imageUrl={edit.imageUrl}
+        required={!imageClass}
         help={
           imageClass && edit.imageUrl === null
-            ? `This card’s image comes from the site stylesheet (${imageClass}). Add an address to replace it.`
-            : 'Upload the image to Zesty Media first, then paste its address here.'
+            ? `This card’s image comes from the site stylesheet (${imageClass}). Upload an image to replace it.`
+            : undefined
         }
-      >
-        <input
-          type="url"
-          inputMode="url"
-          placeholder="https://…media.zestyio.com/…"
-          value={edit.imageUrl ?? ''}
-          onChange={event => onChange({ imageUrl: event.target.value || (imageClass ? null : '') })}
-        />
-      </Field>
+        error={error('imageUrl')}
+        onUploaded={image => onChange({ imageUrl: image.url })}
+      />
       {linkFields('learnMore', 'Learn More', 'Learn More')}
       {linkFields('donate', 'Donate', 'Donate')}
       <Note tone="info">Text is published exactly as typed. Formatting and HTML are not supported in cards.</Note>

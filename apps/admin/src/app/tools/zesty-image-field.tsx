@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Button, Field, Note } from '../../components/ui/index.ts'
 import { IconImage } from '../../components/icons.tsx'
 import { formatBytes, MAX_SLIDE_IMAGE_BYTES, SLIDE_IMAGE_TYPES } from '../../lib/hero-slides.ts'
@@ -17,6 +17,8 @@ export function ZestyImageField({
   currentImage,
   slideZuid,
   error,
+  required = true,
+  help,
   onUploaded,
 }: {
   id: string
@@ -28,6 +30,8 @@ export function ZestyImageField({
   currentImage?: string | null
   slideZuid?: string | null
   error: string | undefined
+  required?: boolean
+  help?: ReactNode
   onUploaded: (image: { zuid: string; url: string }) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
@@ -81,7 +85,7 @@ export function ZestyImageField({
   }
 
   return (
-    <Field id={id} label="Image" required error={problem ?? error}>
+    <Field id={id} label="Image" required={required} help={help} error={problem ?? error}>
       <div className={styles.imageField}>
         <Note tone="warning">
           Optimize images for the web before uploading. The limit is {MAX_LABEL} per image (JPEG, PNG or WebP); larger

@@ -1,5 +1,5 @@
 'use client'
-import { use } from 'react'
+import { use, useId } from 'react'
 import { Note } from '../../../components/ui/index.ts'
 import type { ClicksResult, Counts } from '../../../lib/cja-clicks.ts'
 import styles from './card-clicks.module.css'
@@ -42,48 +42,55 @@ type Row = { label: string; href: string | null; edited: boolean; shared: boolea
 
 /** A card's clicks for its live Learn More and Donate links. */
 export function LinkClicks({ clicks, rows }: { clicks: Promise<ClicksResult>; rows: Row[] }) {
+  const headingId = useId()
   const result = use(clicks)
   if (result.state !== 'ok' || !rows.some(row => row.href)) return null
   const zero: Counts = { last7: 0, last30: 0, last90: 0 }
   return (
-    <table className={styles.table}>
-      <caption className={styles.caption}>Clicks on this page</caption>
-      <thead>
-        <tr>
-          <th scope="col">Link</th>
-          <th scope="col" className={styles.number}>
-            7 days
-          </th>
-          <th scope="col" className={styles.number}>
-            30 days
-          </th>
-          <th scope="col" className={styles.number}>
-            90 days
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows
-          .filter(row => row.href)
-          .map(row => {
-            const counts = result.data.clicks[row.href!] ?? zero
-            const notes = [
-              row.shared ? 'combined with another card that uses the same link' : '',
-              row.edited ? 'for the live link; your edit starts at zero once pushed' : '',
-            ].filter(Boolean)
-            return (
-              <tr key={row.label}>
-                <th scope="row">
-                  {row.label}
-                  {notes.length > 0 && <span className={styles.note}>{notes.join('; ')}</span>}
-                </th>
-                <td className={styles.number}>{count(counts.last7)}</td>
-                <td className={styles.number}>{count(counts.last30)}</td>
-                <td className={styles.number}>{count(counts.last90)}</td>
-              </tr>
-            )
-          })}
-      </tbody>
-    </table>
+    <section className={styles.clicks}>
+      <h4 id={headingId} className={styles.heading}>
+        Clicks on this page
+      </h4>
+      <div className={styles.tableFrame}>
+        <table className={styles.table} aria-labelledby={headingId}>
+          <thead>
+            <tr>
+              <th scope="col">Button</th>
+              <th scope="col" className={styles.number}>
+                Last 7 days
+              </th>
+              <th scope="col" className={styles.number}>
+                Last 30 days
+              </th>
+              <th scope="col" className={styles.number}>
+                Last 90 days
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows
+              .filter(row => row.href)
+              .map(row => {
+                const counts = result.data.clicks[row.href!] ?? zero
+                const notes = [
+                  row.shared ? 'combined with another card that uses the same link' : '',
+                  row.edited ? 'for the live link; your edit starts at zero once pushed' : '',
+                ].filter(Boolean)
+                return (
+                  <tr key={row.label}>
+                    <th scope="row">
+                      {row.label}
+                      {notes.length > 0 && <span className={styles.note}>{notes.join('; ')}</span>}
+                    </th>
+                    <td className={styles.number}>{count(counts.last7)}</td>
+                    <td className={styles.number}>{count(counts.last30)}</td>
+                    <td className={styles.number}>{count(counts.last90)}</td>
+                  </tr>
+                )
+              })}
+          </tbody>
+        </table>
+      </div>
+    </section>
   )
 }
