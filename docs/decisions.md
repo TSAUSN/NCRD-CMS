@@ -4196,3 +4196,16 @@ pasting an address. The route is limited to people with the Current Disasters
 tool. A card whose image comes from a site stylesheet class may keep it, so the
 field is optional there. The click counts sit in a bordered table with a bold
 header row.
+
+## 2026-12-08 — Classy donations per source code on Current Disasters
+
+Current Disasters opens with a Page performance card: page visits, button clicks,
+donations and donation revenue (last 30 days large, 7 and 90 below). Each card's
+table adds Donations and Donation revenue for the `c_src`/`c_src2` on its live
+Donate link. Figures come from CJA's Classy fields: the derived "c_src | c_src2"
+dimension with "Donation Form Monetary Donations" and "Monetary Donation Revenue"
+(amount including fees). CJA stores some codes with stray spaces and mixed case
+(`"USNwebsite "`, `" currentDisasters"`), so the report searches each `c_src` with
+`CONTAINS` and the admin compares trimmed, lowercased pairs. The page total counts
+every pair under the page's `c_src`, including cards since removed. Donations are
+attributed by code wherever the gift was made, not only on this page.

@@ -248,8 +248,9 @@ provider. See [environment prerequisites](handbook/hosting/environments.md) and
    `analytics.readonly` token; there is no key file. Optional `GA4_HOSTNAMES`
    limits figures to the listed hosts. Without them the panel says what is
    missing; analytics never loads outside Cloud Run.
-   **Current Disasters clicks (optional, admin only).** Each card shows Link
-   Clicks on its hrefs from Adobe Customer Journey Analytics. Set
+   **Current Disasters clicks and donations (optional, admin only).** Each card
+   shows Link Clicks on its hrefs and Classy donations for its source codes from
+   Adobe Customer Journey Analytics. Set
    `ADOBE_CLIENT_ID`, `ADOBE_ORG_ID` and `ADOBE_SCOPES` from the OAuth
    Server-to-Server credential, and `ADOBE_CLIENT_SECRET` from Secret Manager.
    Locally, `ADOBE_CREDENTIALS_FILE` may point at the downloaded JSON kept

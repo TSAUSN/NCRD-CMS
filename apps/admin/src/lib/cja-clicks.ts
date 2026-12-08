@@ -25,6 +25,12 @@ const IDS = {
   pagePath: 'variables/_thesalvationarmy.web.webPageDetails.path',
   domain: 'variables/web.webPageDetails.server',
   visits: 'metrics/visits',
+  /** Derived field "c_src|c_src2" from the Classy donation form; values may carry stray spaces. */
+  appealCodes: 'variables/698246b2a661c36a64503169',
+  /** Successful monetary donations on Classy forms. */
+  donations: 'metrics/67e4446f4dd4f959b30bf687',
+  /** Amount donated, including fees. */
+  revenue: 'metrics/68239e6aa219c43fee4d6c5a',
 }
 
 const TOKEN_URL = 'https://ims-na1.adobelogin.com/ims/token/v3'
@@ -143,6 +149,50 @@ export function linkClicksRequest(dataView: string, hrefs: string[], windows: Wi
   }
 }
 
+/** The Classy appeal codes on a donate link: in the `#!` route's query on Classy give forms, else the query string. */
+export function appealCodes(href: string): { csrc: string; csrc2: string } | null {
+  let query = ''
+  const bang = href.indexOf('#!')
+  if (bang >= 0) query = href.slice(bang).split(/\?(.*)/s)[1] ?? ''
+  else
+    try {
+      query = new URL(href).search
+    } catch {
+      return null
+    }
+  const params = new URLSearchParams(query)
+  const csrc = params.get('c_src')?.trim() ?? ''
+  return csrc ? { csrc, csrc2: params.get('c_src2')?.trim() ?? '' } : null
+}
+
+/** CJA stores the codes with stray spaces and varying case, so they are compared trimmed and lowercased. */
+export const codeKey = (csrc: string, csrc2: string) => `${csrc.trim().toLowerCase()}|${csrc2.trim().toLowerCase()}`
+
+/** Only plain codes go into a search clause, so a quote can never break it. */
+const SAFE_CODE = /^[A-Za-z0-9_.:-]{1,100}$/
+
+/** Donations and revenue per "c_src|c_src2" value, for every value containing one of these c_src codes. */
+export function donationsRequest(dataView: string, csrcs: string[], windows: Window[]) {
+  return {
+    dataId: dataView,
+    globalFilters: spanning(windows),
+    dimension: IDS.appealCodes,
+    search: { clause: csrcs.map(code => `( CONTAINS '${code}' )`).join(' OR ') },
+    metricContainer: {
+      metrics: windows.flatMap(window => [
+        { columnId: `donations.${window.id}`, id: IDS.donations, filters: [window.id] },
+        { columnId: `revenue.${window.id}`, id: IDS.revenue, filters: [window.id] },
+      ]),
+      metricFilters: windows.map(window => ({
+        id: window.id,
+        type: 'dateRange',
+        dateRange: dateRange(window.from, window.to),
+      })),
+    },
+    settings: { limit: 1000, page: 0, countRepeatInstances: true },
+  }
+}
+
 /** Visits to the page per window, for context. */
 export function pageVisitsRequest(dataView: string, windows: Window[]) {
   return {
@@ -181,6 +231,27 @@ export function readLinkClicks(report: Report): Record<string, Counts> {
   const clicks: Record<string, Counts> = {}
   for (const row of report.rows ?? []) if (typeof row.value === 'string') clicks[row.value] = byColumn(report, row.data)
   return clicks
+}
+
+export type Giving = { donations: Counts; revenue: Counts }
+const noGiving = (): Giving => ({ donations: { ...ZERO }, revenue: { ...ZERO } })
+
+/** Donations and revenue per code pair, summing values that differ only by spacing or case. */
+export function readDonations(report: Report): Map<string, Giving> {
+  const totals = new Map<string, Giving>()
+  for (const row of report.rows ?? []) {
+    if (typeof row.value !== 'string') continue
+    const split = row.value.indexOf('|')
+    const key = split < 0 ? codeKey(row.value, '') : codeKey(row.value.slice(0, split), row.value.slice(split + 1))
+    const giving = totals.get(key) ?? noGiving()
+    report.columns?.columnIds?.forEach((id, index) => {
+      const [measure, window] = id.split('.') as ['donations' | 'revenue', WindowId]
+      if ((measure === 'donations' || measure === 'revenue') && window in giving[measure])
+        giving[measure][window] += counted(row.data?.[index])
+    })
+    totals.set(key, giving)
+  }
+  return totals
 }
 
 /** Page visits are the de-duplicated filtered totals, never a sum of rows. */
@@ -278,13 +349,26 @@ export type CardClicks = {
   windows: Window[]
   pageVisits: Counts
   clicks: Record<string, Counts>
+  /** Per donate href with appeal codes. `combined` when another href carries the same codes. */
+  giving: Record<string, Giving & { codes: string; combined: boolean }>
+  /** Clicks on all the given hrefs; donations and revenue for every code pair under the page's c_src codes. */
+  totals: { clicks: Counts } & Giving
   loadedAt: number
+}
+
+const sum = (list: Counts[]): Counts => {
+  const total = { ...ZERO }
+  for (const counts of list) for (const id of Object.keys(total) as WindowId[]) total[id] += counts[id]
+  return total
 }
 
 const CACHE_MS = 30 * 60_000
 const cache = new Map<string, CardClicks>()
 
-/** Clicks on every given href on the Current Disasters page, and page visits. Cached for 30 minutes. */
+/**
+ * Clicks on every given href on the Current Disasters page, page visits, and
+ * Classy donations and revenue for the appeal codes on the hrefs. Cached for 30 minutes.
+ */
 export async function cardClicks(
   config: CjaConfig,
   hrefs: readonly string[],
@@ -297,15 +381,40 @@ export async function cardClicks(
   const key = [config.dataView, today, ...unique].join('\n')
   const cached = cache.get(key)
   if (cached && time - cached.loadedAt < CACHE_MS) return cached
-  const [links, visits] = await Promise.all([
+  const coded = unique.flatMap(href => {
+    const codes = appealCodes(href)
+    return codes && SAFE_CODE.test(codes.csrc) ? [{ href, codes }] : []
+  })
+  const csrcs = [...new Set(coded.map(entry => entry.codes.csrc))]
+  const [links, visits, donations] = await Promise.all([
     unique.length ? report(config, linkClicksRequest(config.dataView, unique, windows), fetcher, time) : null,
     report(config, pageVisitsRequest(config.dataView, windows), fetcher, time),
+    csrcs.length ? report(config, donationsRequest(config.dataView, csrcs, windows), fetcher, time) : null,
   ])
+  const clicks = links ? readLinkClicks(links) : {}
+  const byCode = donations ? readDonations(donations) : new Map<string, Giving>()
+  const keyOf = (entry: (typeof coded)[number]) => codeKey(entry.codes.csrc, entry.codes.csrc2)
+  const giving: CardClicks['giving'] = {}
+  for (const entry of coded)
+    giving[entry.href] = {
+      ...(byCode.get(keyOf(entry)) ?? noGiving()),
+      codes: `c_src=${entry.codes.csrc}${entry.codes.csrc2 ? `&c_src2=${entry.codes.csrc2}` : ''}`,
+      combined: coded.some(other => other.href !== entry.href && keyOf(other) === keyOf(entry)),
+    }
+  // The page total counts every donation under the page's c_src codes, including cards since removed.
+  const sources = new Set(csrcs.map(code => code.toLowerCase()))
+  const pageGiving = [...byCode].filter(([key]) => sources.has(key.slice(0, key.indexOf('|'))))
   const result: CardClicks = {
     dataThrough: ymd(Date.parse(`${today}T00:00:00Z`) - DAY),
     windows,
     pageVisits: readPageVisits(visits),
-    clicks: links ? readLinkClicks(links) : {},
+    clicks,
+    giving,
+    totals: {
+      clicks: sum(unique.map(href => clicks[href] ?? ZERO)),
+      donations: sum(pageGiving.map(([, entry]) => entry.donations)),
+      revenue: sum(pageGiving.map(([, entry]) => entry.revenue)),
+    },
     loadedAt: time,
   }
   if (cache.size >= 20) cache.delete(cache.keys().next().value!)

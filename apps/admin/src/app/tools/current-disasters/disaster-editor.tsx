@@ -139,6 +139,9 @@ export function DisasterEditor({ version, updatedAt, initialItems, livePage, cli
 
   return (
     <div className={styles.editor}>
+      <Suspense fallback={<ClicksLoading />}>
+        <ClicksSummary clicks={clicks} />
+      </Suspense>
       <Card density="compact">
         <CardContent>
           <div className={styles.toolbar}>
@@ -176,9 +179,6 @@ export function DisasterEditor({ version, updatedAt, initialItems, livePage, cli
               </Button>
             </div>
           </div>
-          <Suspense fallback={<ClicksLoading />}>
-            <ClicksSummary clicks={clicks} />
-          </Suspense>
           {result && (
             <div
               className={'notice ' + (result.ok ? 'notice-ok' : 'notice-error')}
