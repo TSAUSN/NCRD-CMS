@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState, useTransition } from 'react'
+import { Suspense, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Badge, Button, Card, CardContent, Field, IconButton, Note, TextLink } from '../../../components/ui/index.ts'
 import { ConfirmDialog } from '../../../components/confirm.tsx'
@@ -14,10 +14,18 @@ import {
   type DisasterItem,
   type DisasterLink,
 } from '../../../lib/disaster-cards.ts'
+import type { ClicksResult } from '../../../lib/cja-clicks.ts'
 import { pushCurrentDisasters } from './actions.ts'
+import { ClicksLoading, ClicksSummary, LinkClicks } from './card-clicks.tsx'
 import styles from './disaster-editor.module.css'
 
-type Props = { version: number; updatedAt: string | null; initialItems: DisasterItem[]; livePage: string }
+type Props = {
+  version: number
+  updatedAt: string | null
+  initialItems: DisasterItem[]
+  livePage: string
+  clicks: Promise<ClicksResult>
+}
 
 /** Shown on a new card until the editor adds the disaster's own image. */
 const PLACEHOLDER_IMAGE =
@@ -53,10 +61,19 @@ function blankCard(): CardEdit {
   }
 }
 
-export function DisasterEditor({ version, updatedAt, initialItems, livePage }: Props) {
+export function DisasterEditor({ version, updatedAt, initialItems, livePage, clicks }: Props) {
   const router = useRouter()
   const original = useMemo(() => initialItems.map(toEdit), [initialItems])
   const byKey = useMemo(() => new Map(initialItems.map(item => [item.key, item])), [initialItems])
+  // CJA tells cards apart only by href, so a link two cards share has one combined count.
+  const hrefUses = useMemo(() => {
+    const uses = new Map<string, number>()
+    for (const item of initialItems)
+      if (item.kind === 'card')
+        for (const href of [item.learnMore?.href, item.donate?.href])
+          if (href) uses.set(href, (uses.get(href) ?? 0) + 1)
+    return uses
+  }, [initialItems])
   const [edits, setEdits] = useState<CardEdit[]>(original)
   const [open, setOpen] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -158,6 +175,9 @@ export function DisasterEditor({ version, updatedAt, initialItems, livePage }: P
               </Button>
             </div>
           </div>
+          <Suspense fallback={<ClicksLoading />}>
+            <ClicksSummary clicks={clicks} />
+          </Suspense>
           {result && (
             <div
               className={'notice ' + (result.ok ? 'notice-ok' : 'notice-error')}
@@ -245,6 +265,22 @@ export function DisasterEditor({ version, updatedAt, initialItems, livePage }: P
                       ? `${edit.donate.label} → ${pushedDonate(edit)?.href || '(no link)'}`
                       : 'No Donate button'}
                   </p>
+                  {source?.kind === 'card' && (
+                    <Suspense>
+                      <LinkClicks
+                        clicks={clicks}
+                        rows={[
+                          { label: 'Learn More', live: source.learnMore?.href, now: edit.learnMore?.href },
+                          { label: 'Donate', live: source.donate?.href, now: pushedDonate(edit)?.href },
+                        ].map(({ label, live, now }) => ({
+                          label,
+                          href: live || null,
+                          edited: Boolean(live) && live !== now,
+                          shared: Boolean(live) && (hrefUses.get(live!) ?? 0) > 1,
+                        }))}
+                      />
+                    </Suspense>
+                  )}
                   <div className={styles.rowActions}>
                     <Button
                       variant="secondary"

@@ -4173,3 +4173,17 @@ any trailing "(date)" dropped (for example "Hurricane Isaias (August 2020)" beco
 includes older USN and local codes the first time each card is pushed. Learn More
 links and non-Classy donate links are untouched. The editor explains this under
 the donate link and shows the link that will be pushed.
+
+## 2026-12-08 — Adobe CJA click counts on Current Disasters cards
+
+Each card shows Link Clicks on its live Learn More and Donate hrefs over the last
+7, 30 and 90 complete US/Eastern days, from Adobe Customer Journey Analytics data
+view "SAL Web - All Territories (Prod)". CJA identifies a card only by the href
+exactly as rendered, so hrefs are queried as Zesty stores them, in one report,
+scoped by Domain and Page path (not the full URL, which carries `utm_` queries).
+The page's stored Domain and Path values are constants verified on 8 December
+2026 rather than looked up on each load. Page visits come from the report's
+filtered totals. A link two cards share is labelled as a combined count; an
+edited or newly tagged link starts at zero and its earlier clicks stay with the
+old href. The OAuth Server-to-Server secret stays on the server; results are
+cached for 30 minutes and the editor streams them in after the cards.

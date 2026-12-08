@@ -6,6 +6,7 @@ import { PageHeader } from '../../../components/shell.tsx'
 import { EmptyState } from '../../../components/ui/index.ts'
 import { currentSession } from '../../../lib/session.ts'
 import { disasterItems, parseDisasterBody } from '../../../lib/disaster-cards.ts'
+import { loadCardClicks } from '../../../lib/cja-clicks.ts'
 import { readDisasterItem, zestyConfig, ZestyError } from '../../../lib/zesty-disasters.ts'
 import { DisasterEditor } from './disaster-editor.tsx'
 
@@ -35,12 +36,20 @@ export default async function CurrentDisasters() {
   } else {
     try {
       const item = await readDisasterItem(settings.config)
+      const initialItems = disasterItems(parseDisasterBody(item.body))
+      // Not awaited: the cards show at once and the click counts stream in.
+      const clicks = loadCardClicks(
+        initialItems.flatMap(entry =>
+          entry.kind === 'card' ? [entry.learnMore?.href, entry.donate?.href].filter(href => href !== undefined) : [],
+        ),
+      )
       content = (
         <DisasterEditor
           version={item.version}
           updatedAt={item.updatedAt}
-          initialItems={disasterItems(parseDisasterBody(item.body))}
+          initialItems={initialItems}
           livePage={LIVE_PAGE}
+          clicks={clicks}
         />
       )
     } catch (error) {
