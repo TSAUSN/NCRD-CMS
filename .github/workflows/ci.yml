@@ -1,18 +1,14 @@
 name: CI
 
-# One run per change: a push to a branch with an open pull request used to run
-# the whole workflow twice (push and pull_request), and every push kept running
-# after a newer one superseded it. Keep deployments on protected branches
-# running to completion once they start.
+# Pushes do not start this workflow: the Actions allowance is exhausted, and
+# production deploys from main through the Cloud Build trigger ncrd-cms-deploy
+# (docs/decisions.md). Verify locally before pushing. The push conditions below
+# stay so restoring the push trigger restores the old behaviour.
 #
 # The quick checks (types, styles, formatting, unit, database, build) run on
-# every pull request. Chromium runs on release branches, manual runs and pull
-# requests labelled run-e2e. Release branches and manual runs also use WebKit.
-# The reference images build on branch pushes and manual runs.
+# every pull request. Chromium runs on manual runs and pull requests labelled
+# run-e2e. Manual runs also use WebKit and build the reference images.
 on:
-  push:
-    branches: [staging, 'staging/**', main]
-    paths-ignore: ['**/*.md', 'docs/**']
   pull_request:
     paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:

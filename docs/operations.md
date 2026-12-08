@@ -129,12 +129,12 @@ set. Detailed historical verification receipts are retained in the private
 handoff outside Git.
 
 The repository is private on a free GitHub plan with 2,000 Actions minutes a
-month. CI runs the quick checks (types, styles, formatting, unit, database and
-build) on every pull request. The browser suite, which takes much longer, runs
-on pushes to `main`, on manual runs and on pull requests labelled `run-e2e`;
-the reference images build only on `main` and manual runs. Changes to Markdown
-and `docs/` alone do not start CI. Verify locally, push in batches, and add
-`[skip ci]` to commit messages when the month's minutes are spent.
+month. Pushes do not start Actions; a push to `main` deploys to production
+through the Cloud Build trigger `ncrd-cms-deploy`, so verify locally first. CI
+runs the quick checks (types, styles, formatting, unit, database and build) on
+every pull request. The browser suite runs on manual runs and on pull requests
+labelled `run-e2e`; the reference images build only on manual runs. Changes to
+Markdown and `docs/` alone do not start CI.
 
 ## Connecting an existing website
 

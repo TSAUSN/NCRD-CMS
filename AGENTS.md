@@ -39,8 +39,8 @@ The handbook starts at `docs/handbook/INDEX.md`.
 - Run relevant checks and format only changed source files before committing.
   Never run a formatter over immutable migrations.
 - Inspect the staged diff. Use the configured contributor identity, with no
-  attribution trailer. Verify locally and batch pushes within the CI budget;
-  use `[skip ci]` while the repository's Actions allowance is exhausted.
+  attribution trailer. Verify locally before pushing: a push to `main` deploys
+  to production through Cloud Build, and pushes do not run GitHub Actions.
 - Keep documentation current and concise. Record decisions in `docs/decisions.md`;
   Git history is the change log. Commit screenshots only as approved design references.
 - For unfamiliar Next.js APIs, read the installed `next/dist/docs/` first.

@@ -4209,3 +4209,15 @@ dimension with "Donation Form Monetary Donations" and "Monetary Donation Revenue
 `CONTAINS` and the admin compares trimmed, lowercased pairs. The page total counts
 every pair under the page's `c_src`, including cards since removed. Donations are
 attributed by code wherever the gift was made, not only on this page.
+
+## 2026-12-08 — Pushes deploy without `[skip ci]`
+
+GitHub Actions no longer runs on pushes, only on pull requests and manual runs,
+so commits no longer need `[skip ci]` to save the exhausted Actions minutes. A
+push to `main` now deploys Site, Worker and Admin through the existing Cloud
+Build trigger `ncrd-cms-deploy`, which keeps each service's settings and
+secrets, stops on a migration change and restores the previous revisions on a
+failed health check. Verify locally before pushing; `[skip ci]` remains available
+to push to `main` without deploying. New settings or secrets are still added by
+the Google project administrator. Reverse by restoring the `push` trigger in
+`.github/workflows/ci.yml`.

@@ -32,7 +32,7 @@ actual contributor identity locally; the values below are placeholders:
 ```bash
 git diff --cached
 git -c user.name='YOUR NAME' -c user.email='YOUR_EMAIL' \
-  commit -m 'Describe the verified change [skip ci]'
+  commit -m 'Describe the verified change'
 ```
 
 Push only the branch or release refs authorized for the target repository. An
