@@ -4221,3 +4221,24 @@ failed health check. Verify locally before pushing; `[skip ci]` remains availabl
 to push to `main` without deploying. New settings or secrets are still added by
 the Google project administrator. Reverse by restoring the `push` trigger in
 `.github/workflows/ci.yml`.
+
+## 2026-12-08 — Pushes deploy without `[skip ci]`
+
+GitHub Actions no longer runs on pushes, only on pull requests and manual runs,
+so commits no longer need `[skip ci]` to save the exhausted Actions minutes. A
+push to `main` now deploys Site, Worker and Admin through the existing Cloud
+Build trigger `ncrd-cms-deploy`, which keeps each service's settings and
+secrets, stops on a migration change and restores the previous revisions on a
+failed health check. Verify locally before pushing; `[skip ci]` remains available
+to push to `main` without deploying. New settings or secrets are still added by
+the Google project administrator. Reverse by restoring the `push` trigger in
+`.github/workflows/ci.yml`.
+
+## 2026-12-08 — Re-running a failed deploy needs no clean-up
+
+When revisions named for a commit (`<service>-g<sha12>`) already exist with a
+different image, left by an earlier failed or concurrent build of that commit,
+the deploy step names this build's revisions `<service>-g<sha12>-<build id>`
+instead of stopping. A same-image revision is still reused. Without a build ID
+the step stops as before. Start one manual trigger run at a time; two concurrent
+builds of one commit still race for the same names.

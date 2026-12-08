@@ -39,6 +39,7 @@ options:
   machineType: E2_STANDARD_2
   env:
     - COMMIT_SHA=$COMMIT_SHA
+    - BUILD_ID=$BUILD_ID
     - PROJECT_ID=$PROJECT_ID
     - REGION=${_REGION}
     - IMAGE=${_IMAGE}

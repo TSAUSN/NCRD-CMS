@@ -88,6 +88,17 @@ case "${1:-}" in
   deploy)
     pinned="$(cat "$state/image.txt")"
     suffix="g${COMMIT_SHA:0:12}"
+    # A failed earlier build of this commit can leave revisions holding another
+    # image (rebuilds are not byte-identical). Name this build's revisions apart
+    # so a re-run needs no manual clean-up; a same-image revision is reused.
+    for service in "${services[@]}"; do
+      if existing="$(revision_image "$service-$suffix" 2>/dev/null)" && [[ "$existing" != "$pinned" ]]; then
+        [[ "${BUILD_ID:-}" =~ ^[0-9a-f]{8} ]] || die "$service-$suffix already exists with a different image."
+        suffix="g${COMMIT_SHA:0:12}-${BUILD_ID:0:8}"
+        printf 'Earlier revisions of this commit hold another image; using suffix %s.\n' "$suffix"
+        break
+      fi
+    done
     for service in "${services[@]}"; do
       if existing="$(revision_image "$service-$suffix" 2>/dev/null)"; then
         [[ "$pinned" == "$existing" ]] ||
