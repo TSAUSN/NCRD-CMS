@@ -5,6 +5,9 @@ import { Badge, Button, Card, CardContent, Field, IconButton, Note, TextLink } f
 import { ConfirmDialog } from '../../../components/confirm.tsx'
 import { IconArrowDown, IconArrowUp, IconEye, IconEyeOff, IconPlus, IconTrash } from '../../../components/icons.tsx'
 import {
+  DONATION_SOURCE,
+  pushedDonate,
+  sourceTag,
   validateCards,
   type CardEdit,
   type CardProblem,
@@ -238,7 +241,9 @@ export function DisasterEditor({ version, updatedAt, initialItems, livePage }: P
                       ? `${edit.learnMore.label} → ${edit.learnMore.href || '(no link)'}`
                       : 'No Learn More button'}
                     <br />
-                    {edit.donate ? `${edit.donate.label} → ${edit.donate.href || '(no link)'}` : 'No Donate button'}
+                    {edit.donate
+                      ? `${edit.donate.label} → ${pushedDonate(edit)?.href || '(no link)'}`
+                      : 'No Donate button'}
                   </p>
                   <div className={styles.rowActions}>
                     <Button
@@ -342,6 +347,7 @@ function CardForm({
             </Field>
           </div>
         )}
+        {value && field === 'donate' && <DonateCodes title={edit.title} href={value.href} />}
       </fieldset>
     )
   }
@@ -375,5 +381,30 @@ function CardForm({
       {linkFields('donate', 'Donate', 'Donate')}
       <Note tone="info">Text is published exactly as typed. Formatting and HTML are not supported in cards.</Note>
     </div>
+  )
+}
+
+/** Tells editors that donation links get this page's Classy source codes, and shows the link that is pushed. */
+function DonateCodes({ title, href }: { title: string; href: string }) {
+  const pushed = pushedDonate({ title, donate: { href, label: '' } })?.href ?? href
+  const tag = sourceTag(title)
+  return (
+    <p className={styles.help}>
+      Classy source codes are added automatically so donations from this page get attribution:{' '}
+      <code>c_src={DONATION_SOURCE}</code>
+      {tag && (
+        <>
+          {' '}
+          and <code>c_src2={tag}</code> (from the card’s title)
+        </>
+      )}
+      . Codes already on the link are replaced.
+      {href.trim() && pushed !== href && (
+        <>
+          <br />
+          Pushed as: <span className={styles.pushedLink}>{pushed}</span>
+        </>
+      )}
+    </p>
   )
 }

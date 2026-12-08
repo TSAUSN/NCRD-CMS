@@ -283,6 +283,73 @@ function fieldsOf(fields: CardFields): string {
 
 export class DisasterEditError extends Error {}
 
+/** The Classy source code that attributes a donation to this page. */
+export const DONATION_SOURCE = 'USNwebsiteCurrentDisasters'
+
+/**
+ * The card's name as a Classy source code: its title without the trailing
+ * date in parentheses, in PascalCase letters and digits.
+ * "Hurricane Isaias (October 2026)" becomes "HurricaneIsaias".
+ */
+export function sourceTag(title: string): string {
+  const words = title
+    .replace(/\s*\([^()]*\)\s*$/, '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/['’]/g, '')
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+  return words
+    .map(word => word[0]!.toUpperCase() + word.slice(1))
+    .join('')
+    .slice(0, 100)
+}
+
+/** A Classy donation form: /give/<id> (codes after #!) or /campaign/<id>/donate (codes in the query). */
+function classyForm(url: URL): 'hash' | 'query' | null {
+  if (url.protocol !== 'https:') return null
+  if (/^\/give\/\d+\/?$/.test(url.pathname)) return url.hash.startsWith('#!') ? 'hash' : 'query'
+  if (/^\/campaign\/\d+\/donate\/?$/.test(url.pathname)) return 'query'
+  return null
+}
+
+/** Replaces c_src and c_src2 in a query string, keeping every other parameter exactly as written. */
+function withCodes(query: string, tag: string): string {
+  const kept = query.split('&').filter(part => part && !/^c_src2?=/i.test(part) && !/^c_src2?$/i.test(part))
+  return [...kept, `c_src=${DONATION_SOURCE}`, ...(tag ? [`c_src2=${tag}`] : [])].join('&')
+}
+
+/**
+ * A donation link with this page's Classy source codes: c_src is always
+ * USNwebsiteCurrentDisasters and c_src2 is the card's name. Codes already on
+ * the link are replaced. Links that are not Classy forms are returned unchanged.
+ */
+export function withSourceCodes(href: string, title: string): string {
+  let url: URL
+  try {
+    url = new URL(href)
+  } catch {
+    return href
+  }
+  const form = classyForm(url)
+  if (!form) return href
+  const tag = sourceTag(title)
+  if (form === 'hash') {
+    const [route, query = ''] = href.slice(href.indexOf('#!')).split(/\?(.*)/s)
+    return `${href.slice(0, href.indexOf('#!'))}${route}?${withCodes(query, tag)}`
+  }
+  const hashAt = href.indexOf('#')
+  const hash = hashAt === -1 ? '' : href.slice(hashAt)
+  const beforeHash = hashAt === -1 ? href : href.slice(0, hashAt)
+  const [base, query = ''] = beforeHash.split(/\?(.*)/s)
+  return `${base}?${withCodes(query, tag)}${hash}`
+}
+
+/** The donate button as it is pushed: with source codes on a Classy form. */
+export function pushedDonate(fields: Pick<CardFields, 'title' | 'donate'>): DisasterLink | null {
+  return fields.donate && { ...fields.donate, href: withSourceCodes(fields.donate.href, fields.title) }
+}
+
 /**
  * Applies the editor's list to a fresh read of the field. Every existing block
  * comes from `document`; the edit only supplies plain-text fields, order and
@@ -307,7 +374,9 @@ export function applyDisasterEdits(document: DisasterDocument, edits: CardEdit[]
     if (!block && !edit.key.startsWith('new-'))
       throw new DisasterEditError('The page changed in Zesty while you were editing. Reload to see it.')
     const base = block?.item.kind === 'card' ? block.item : null
-    const unchanged = base && base.hidden === edit.hidden && fieldsOf(base) === fieldsOf(edit)
+    // Every Classy donate button on the page carries this page's source codes, so attribution is consistent.
+    const donate = pushedDonate(edit)
+    const unchanged = base && base.hidden === edit.hidden && fieldsOf(base) === fieldsOf({ ...edit, donate })
     pieces.push({
       key: block ? edit.key : null,
       html:
@@ -321,7 +390,7 @@ export function applyDisasterEdits(document: DisasterDocument, edits: CardEdit[]
               description: edit.description,
               imageUrl: edit.imageUrl,
               learnMore: edit.learnMore,
-              donate: edit.donate,
+              donate,
               imageClass: edit.imageUrl ? null : (base?.imageClass ?? null),
               imageStyle: edit.imageUrl && base?.imageUrl ? base.imageStyle : '',
               padding: base?.padding ?? 'p-5',

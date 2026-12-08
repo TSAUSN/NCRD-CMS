@@ -4160,3 +4160,16 @@ salvationarmyusa.org, the server no longer reduces them with `sanitizeRichText`;
 every body, from either view, is checked by `unsafeHtml`, which now also refuses
 `srcdoc`.
 
+
+## 2026-12-08 — Classy source codes on Current Disasters donate buttons
+
+Every Classy donate button on Current Disasters is pushed with
+`c_src=USNwebsiteCurrentDisasters` and `c_src2=<card title in PascalCase>`, with
+any trailing "(date)" dropped (for example "Hurricane Isaias (August 2020)" becomes
+`HurricaneIsaias`). Classy forms are recognised by path, not host: `/give/<id>`
+(codes go in the `#!/donation/checkout` hash query when there is one) and
+`/campaign/<id>/donate`. Other query parameters are kept; existing `c_src` and
+`c_src2` are replaced so attribution from this page is consistent, which
+includes older USN and local codes the first time each card is pushed. Learn More
+links and non-Classy donate links are untouched. The editor explains this under
+the donate link and shows the link that will be pushed.

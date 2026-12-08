@@ -166,3 +166,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.pushedLink {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}

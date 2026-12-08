@@ -4,7 +4,9 @@ import {
   decodeText,
   disasterItems,
   parseDisasterBody,
+  sourceTag,
   validateCards,
+  withSourceCodes,
   type CardEdit,
   type DisasterItem,
 } from './disaster-cards.ts'
@@ -179,5 +181,81 @@ describe('checking edits', () => {
     expect(decodeText('A &amp; B &ndash; C')).toBe('A & B – C')
     expect(decodeText('A &bogus; B')).toBeNull()
     expect(decodeText('A & B')).toBeNull()
+  })
+})
+
+describe('Classy source codes on donate buttons', () => {
+  it('names the card in PascalCase without its date', () => {
+    expect(sourceTag('Hurricane Isaias (October 2026)')).toBe('HurricaneIsaias')
+    expect(sourceTag('Central Ohio Flooding (August–September 2026)')).toBe('CentralOhioFlooding')
+    expect(sourceTag('Spokane, Washington Wildfires (August 2026)')).toBe('SpokaneWashingtonWildfires')
+    expect(sourceTag('Democratic Republic of the Congo Ebola Outbreak')).toBe(
+      'DemocraticRepublicOfTheCongoEbolaOutbreak',
+    )
+    expect(sourceTag("Women's Shelter in Peñasco")).toBe('WomensShelterInPenasco')
+  })
+
+  it('adds the codes after #! on a give form, as in the example', () => {
+    expect(
+      withSourceCodes('https://give.helpsalvationarmy.org/give/166081#!/donation/checkout', 'Hurricane Isaias'),
+    ).toBe(
+      'https://give.helpsalvationarmy.org/give/166081#!/donation/checkout?c_src=USNwebsiteCurrentDisasters&c_src2=HurricaneIsaias',
+    )
+    expect(
+      withSourceCodes(
+        'https://give.helpsalvationarmy.org/give/166081/#!/donation/checkout',
+        'Florida Flooding (November 2026)',
+      ),
+    ).toBe(
+      'https://give.helpsalvationarmy.org/give/166081/#!/donation/checkout?c_src=USNwebsiteCurrentDisasters&c_src2=FloridaFlooding',
+    )
+  })
+
+  it('replaces older codes and keeps other parameters as written', () => {
+    expect(
+      withSourceCodes(
+        'https://give.sawso.org/give/166316/#!/donation/checkout?amount=50&c_src=USNdisasterrelief&c_src2=Ukraine%20Winter%20Response',
+        'Ukraine Support (February 2022)',
+      ),
+    ).toBe(
+      'https://give.sawso.org/give/166316/#!/donation/checkout?amount=50&c_src=USNwebsiteCurrentDisasters&c_src2=UkraineSupport',
+    )
+  })
+
+  it('puts the codes in the query on a campaign form', () => {
+    expect(withSourceCodes('https://give-im.salvationarmy.org/campaign/827366/donate', 'Four Corners Flooding')).toBe(
+      'https://give-im.salvationarmy.org/campaign/827366/donate?c_src=USNwebsiteCurrentDisasters&c_src2=FourCornersFlooding',
+    )
+    expect(
+      withSourceCodes(
+        'https://donate.salvationarmyindiana.org/campaign/836041/donate?c_src=082126WebStory',
+        'Indiana Floods',
+      ),
+    ).toBe(
+      'https://donate.salvationarmyindiana.org/campaign/836041/donate?c_src=USNwebsiteCurrentDisasters&c_src2=IndianaFloods',
+    )
+  })
+
+  it('leaves links that are not Classy forms alone', () => {
+    for (const href of ['https://www.salvationarmyusa.org/donate/', 'https://example.org/give?a=1&b=2', 'not a link'])
+      expect(withSourceCodes(href, 'Any Card')).toBe(href)
+  })
+
+  it('adds the codes to every Classy donate button when the page is pushed', () => {
+    const page = card(
+      'Hurricane Isaias (October 2026)',
+      `disasterCardImg rounded-3" style="background-image: url('https://abc.media.zestyio.com/i.webp');">`,
+      '<a class="btn btn-primary" href="https://give.helpsalvationarmy.org/give/166081#!/donation/checkout">Donate</a>',
+    )
+    const document = parseDisasterBody(page)
+    const [item] = disasterItems(document)
+    if (item?.kind !== 'card') throw Error('sample card should parse')
+    const pushed = applyDisasterEdits(document, [{ ...item, kind: 'card' }])
+    expect(pushed).toContain(
+      'href="https://give.helpsalvationarmy.org/give/166081#!/donation/checkout?c_src=USNwebsiteCurrentDisasters&amp;c_src2=HurricaneIsaias"',
+    )
+    expect(applyDisasterEdits(parseDisasterBody(pushed), disasterItems(parseDisasterBody(pushed)) as CardEdit[])).toBe(
+      pushed,
+    )
   })
 })
